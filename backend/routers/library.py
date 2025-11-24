@@ -1,24 +1,19 @@
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel
 import sqlite3
+from datetime import datetime
 
 router = APIRouter(
     prefix="/library",
     tags=["Library"]
 )
 
-# ----------------------------
-# Pydantic Model
-# ----------------------------
 class LibraryAdd(BaseModel):
     user_id: int
     content_id: int
     status: str   # watched, to_watch, read, to_read
 
 
-# ----------------------------
-# İçeriği Kütüphaneye Ekle
-# ----------------------------
 @router.post("/add")
 def add_to_library(data: LibraryAdd):
     conn = sqlite3.connect("database/app.db")
@@ -45,11 +40,17 @@ def add_to_library(data: LibraryAdd):
         conn.close()
         return {"message": "Zaten kütüphanede var."}
 
-    # Ekleme işlemi
+    # Kütüphaneye ekle
     cur.execute("""
         INSERT INTO library (user_id, content_id, status)
         VALUES (?, ?, ?)
     """, (data.user_id, data.content_id, data.status))
+
+    # Activity kaydı
+    cur.execute("""
+        INSERT INTO activities (user_id, content_id, action, created_at)
+        VALUES (?, ?, ?, ?)
+    """, (data.user_id, data.content_id, "library_add", datetime.utcnow().isoformat()))
 
     conn.commit()
     conn.close()
@@ -57,9 +58,6 @@ def add_to_library(data: LibraryAdd):
     return {"message": "Kütüphaneye eklendi."}
 
 
-# ----------------------------
-# Durum Güncelleme
-# ----------------------------
 @router.put("/update/{user_id}/{content_id}")
 def update_status(user_id: int, content_id: int, status: str):
     conn = sqlite3.connect("database/app.db")
@@ -75,15 +73,18 @@ def update_status(user_id: int, content_id: int, status: str):
         conn.close()
         raise HTTPException(status_code=404, detail="Kayıt bulunamadı.")
 
+    # Activity kaydı
+    cur.execute("""
+        INSERT INTO activities (user_id, content_id, action, created_at)
+        VALUES (?, ?, ?, ?)
+    """, (user_id, content_id, "library_update", datetime.utcnow().isoformat()))
+
     conn.commit()
     conn.close()
 
     return {"message": "Durum güncellendi."}
 
 
-# ----------------------------
-# Kullanıcının Kütüphanesini Listele
-# ----------------------------
 @router.get("/{user_id}")
 def get_library(user_id: int):
     conn = sqlite3.connect("database/app.db")

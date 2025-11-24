@@ -8,19 +8,13 @@ router = APIRouter(
     tags=["Reviews"]
 )
 
-# ----------------------------
-# REVIEW MODEL
-# ----------------------------
 class ReviewModel(BaseModel):
     user_id: int
     content_id: int
-    rating: int | None = None   # 1–10 arası isteğe bağlı
+    rating: int | None = None   # 1–10 arası, opsiyonel
     comment: str
 
 
-# ----------------------------
-# Yorum Ekle
-# ----------------------------
 @router.post("/add")
 def add_review(data: ReviewModel):
     conn = sqlite3.connect("database/app.db")
@@ -38,11 +32,13 @@ def add_review(data: ReviewModel):
         conn.close()
         raise HTTPException(status_code=404, detail="İçerik bulunamadı.")
 
-    # Rating kontrolü (hatalı değer gelirse)
+    # Rating kontrolü
     if data.rating is not None and not (1 <= data.rating <= 10):
         raise HTTPException(status_code=400, detail="Rating 1–10 arasında olmalıdır.")
 
-    # Yorum ekleme
+    now = datetime.utcnow().isoformat()
+
+    # Yorum ekle
     cur.execute("""
         INSERT INTO reviews (user_id, content_id, rating, comment, created_at)
         VALUES (?, ?, ?, ?, ?)
@@ -51,8 +47,14 @@ def add_review(data: ReviewModel):
         data.content_id,
         data.rating,
         data.comment,
-        datetime.utcnow().isoformat()
+        now
     ))
+
+    # Activity kaydı
+    cur.execute("""
+        INSERT INTO activities (user_id, content_id, action, created_at)
+        VALUES (?, ?, ?, ?)
+    """, (data.user_id, data.content_id, "review", now))
 
     conn.commit()
     conn.close()
@@ -60,9 +62,6 @@ def add_review(data: ReviewModel):
     return {"message": "Yorum başarıyla eklendi."}
 
 
-# ----------------------------
-# Bir içeriğin tüm yorumları
-# ----------------------------
 @router.get("/content/{content_id}")
 def get_reviews_for_content(content_id: int):
     conn = sqlite3.connect("database/app.db")
@@ -95,9 +94,6 @@ def get_reviews_for_content(content_id: int):
     ]
 
 
-# ----------------------------
-# Bir kullanıcının tüm yorumları
-# ----------------------------
 @router.get("/user/{user_id}")
 def get_reviews_by_user(user_id: int):
     conn = sqlite3.connect("database/app.db")
@@ -130,9 +126,6 @@ def get_reviews_by_user(user_id: int):
     ]
 
 
-# ----------------------------
-# Ortalama Rating Hesaplama
-# ----------------------------
 @router.get("/average/{content_id}")
 def get_rating_average(content_id: int):
     conn = sqlite3.connect("database/app.db")
@@ -147,7 +140,6 @@ def get_rating_average(content_id: int):
     rows = cur.fetchall()
     conn.close()
 
-    # Hiç yorum yoksa
     if not rows:
         return {
             "content_id": content_id,
@@ -155,7 +147,6 @@ def get_rating_average(content_id: int):
             "average": 0
         }
 
-    # Null rating değerlerini ayıkla
     numeric_ratings = [r[0] for r in rows if r[0] is not None]
 
     if not numeric_ratings:

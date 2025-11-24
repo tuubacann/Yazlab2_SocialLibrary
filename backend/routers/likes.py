@@ -8,18 +8,11 @@ router = APIRouter(
     tags=["Likes"]
 )
 
-
-# -----------------------------------
-# LIKE MODEL
-# -----------------------------------
 class LikeModel(BaseModel):
     user_id: int
     content_id: int
 
 
-# -----------------------------------
-# İçerik Beğen
-# -----------------------------------
 @router.post("/add")
 def add_like(data: LikeModel):
     conn = sqlite3.connect("database/app.db")
@@ -47,10 +40,17 @@ def add_like(data: LikeModel):
         return {"message": "Zaten beğenilmiş."}
 
     # Beğeni ekle
+    now = datetime.utcnow().isoformat()
     cur.execute("""
         INSERT INTO likes (user_id, content_id, created_at)
         VALUES (?, ?, ?)
-    """, (data.user_id, data.content_id, datetime.utcnow().isoformat()))
+    """, (data.user_id, data.content_id, now))
+
+    # Activity kaydı
+    cur.execute("""
+        INSERT INTO activities (user_id, content_id, action, created_at)
+        VALUES (?, ?, ?, ?)
+    """, (data.user_id, data.content_id, "like", now))
 
     conn.commit()
     conn.close()
@@ -58,9 +58,6 @@ def add_like(data: LikeModel):
     return {"message": "İçerik beğenildi."}
 
 
-# -----------------------------------
-# Beğeni Kaldır
-# -----------------------------------
 @router.delete("/remove")
 def remove_like(data: LikeModel):
     conn = sqlite3.connect("database/app.db")
@@ -75,15 +72,18 @@ def remove_like(data: LikeModel):
         conn.close()
         raise HTTPException(status_code=404, detail="Beğeni bulunamadı.")
 
+    # Activity kaydı (unlike)
+    cur.execute("""
+        INSERT INTO activities (user_id, content_id, action, created_at)
+        VALUES (?, ?, ?, ?)
+    """, (data.user_id, data.content_id, "unlike", datetime.utcnow().isoformat()))
+
     conn.commit()
     conn.close()
 
     return {"message": "Beğeni kaldırıldı."}
 
 
-# -----------------------------------
-# İçeriğin toplam beğeni sayısı
-# -----------------------------------
 @router.get("/count/{content_id}")
 def like_count(content_id: int):
     conn = sqlite3.connect("database/app.db")
@@ -104,9 +104,6 @@ def like_count(content_id: int):
     }
 
 
-# -----------------------------------
-# Kullanıcının beğendiği içerikler
-# -----------------------------------
 @router.get("/user/{user_id}")
 def liked_contents(user_id: int):
     conn = sqlite3.connect("database/app.db")

@@ -1,15 +1,13 @@
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel
 import sqlite3
+from datetime import datetime
 
 router = APIRouter(
     prefix="/users",
     tags=["Users"]
 )
 
-# ----------------------------
-# MODELLER
-# ----------------------------
 class UserCreate(BaseModel):
     username: str
     email: str
@@ -25,21 +23,16 @@ class FollowModel(BaseModel):
     target_id: int
 
 
-# ----------------------------
-# KULLANICI OLUŞTUR
-# ----------------------------
 @router.post("/create")
 def create_user(data: UserCreate):
     conn = sqlite3.connect("database/app.db")
     cur = conn.cursor()
 
-    # Kullanıcı adı veya email var mı?
     cur.execute("SELECT id FROM users WHERE username=? OR email=?", (data.username, data.email))
     if cur.fetchone():
         conn.close()
         raise HTTPException(status_code=400, detail="Kullanıcı adı veya email zaten kayıtlı.")
 
-    # Yeni kullanıcı ekle
     cur.execute("""
         INSERT INTO users (username, email, password)
         VALUES (?, ?, ?)
@@ -51,9 +44,6 @@ def create_user(data: UserCreate):
     return {"message": "Kullanıcı başarıyla oluşturuldu!"}
 
 
-# ----------------------------
-# KULLANICI PROFİLİ GETİR
-# ----------------------------
 @router.get("/{user_id}")
 def get_user_profile(user_id: int):
     conn = sqlite3.connect("database/app.db")
@@ -80,9 +70,6 @@ def get_user_profile(user_id: int):
     }
 
 
-# ----------------------------
-# PROFİL GÜNCELLE
-# ----------------------------
 @router.put("/update_profile/{user_id}")
 def update_user(user_id: int, data: UserUpdate):
     conn = sqlite3.connect("database/app.db")
@@ -104,9 +91,6 @@ def update_user(user_id: int, data: UserUpdate):
     return {"message": "Profil güncellendi."}
 
 
-# ----------------------------
-# TAKİP ET
-# ----------------------------
 @router.post("/follow")
 def follow_user(data: FollowModel):
     if data.my_id == data.target_id:
@@ -135,11 +119,19 @@ def follow_user(data: FollowModel):
         conn.close()
         return {"message": "Zaten takip ediyorsun."}
 
+    now = datetime.utcnow().isoformat()
+
     # Takip ekle
     cur.execute("""
         INSERT INTO follows (follower_id, following_id)
         VALUES (?, ?)
     """, (data.my_id, data.target_id))
+
+    # Activity (not: content_id None, çünkü bu bir user ilişkisi)
+    cur.execute("""
+        INSERT INTO activities (user_id, content_id, action, created_at)
+        VALUES (?, ?, ?, ?)
+    """, (data.my_id, None, "follow", now))
 
     conn.commit()
     conn.close()
@@ -147,9 +139,6 @@ def follow_user(data: FollowModel):
     return {"message": "Takip edildi."}
 
 
-# ----------------------------
-# TAKİPTEN ÇIK
-# ----------------------------
 @router.delete("/unfollow")
 def unfollow_user(data: FollowModel):
     conn = sqlite3.connect("database/app.db")
@@ -164,15 +153,18 @@ def unfollow_user(data: FollowModel):
         conn.close()
         raise HTTPException(status_code=404, detail="Takip ilişkisi bulunamadı.")
 
+    # Activity kaydı
+    cur.execute("""
+        INSERT INTO activities (user_id, content_id, action, created_at)
+        VALUES (?, ?, ?, ?)
+    """, (data.my_id, None, "unfollow", datetime.utcnow().isoformat()))
+
     conn.commit()
     conn.close()
 
     return {"message": "Takipten çıkıldı."}
 
 
-# ----------------------------
-# TAKİPÇİLER
-# ----------------------------
 @router.get("/{user_id}/followers")
 def get_followers(user_id: int):
     conn = sqlite3.connect("database/app.db")
@@ -194,9 +186,6 @@ def get_followers(user_id: int):
     ]
 
 
-# ----------------------------
-# TAKİP EDİLENLER
-# ----------------------------
 @router.get("/{user_id}/following")
 def get_following(user_id: int):
     conn = sqlite3.connect("database/app.db")
