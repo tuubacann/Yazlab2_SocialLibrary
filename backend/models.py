@@ -1,10 +1,14 @@
 import sqlite3
 
+DB_PATH = "database/app.db"
+
 def create_tables():
-    conn = sqlite3.connect("database/app.db")
+    conn = sqlite3.connect(DB_PATH)
     cursor = conn.cursor()
 
-    # Kullanıcı tablosu
+    # -------------------------
+    # USERS
+    # -------------------------
     cursor.execute("""
         CREATE TABLE IF NOT EXISTS users (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -16,23 +20,27 @@ def create_tables():
         );
     """)
 
-    # Takip tablosu
+    # -------------------------
+    # FOLLOWS
+    # -------------------------
     cursor.execute("""
         CREATE TABLE IF NOT EXISTS follows (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
-            follower_id INTEGER,
-            following_id INTEGER,
+            follower_id INTEGER NOT NULL,
+            following_id INTEGER NOT NULL,
             FOREIGN KEY(follower_id) REFERENCES users(id),
             FOREIGN KEY(following_id) REFERENCES users(id)
         );
     """)
 
-    # İçerik tablosu (kitap/film)
+    # -------------------------
+    # CONTENTS (Movies / Books)
+    # -------------------------
     cursor.execute("""
         CREATE TABLE IF NOT EXISTS contents (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
-            external_id TEXT NOT NULL,
-            type TEXT NOT NULL,
+            external_id TEXT,
+            type TEXT,
             title TEXT,
             description TEXT,
             year INTEGER,
@@ -40,51 +48,60 @@ def create_tables():
         );
     """)
 
-    # Puanlama
+    # -------------------------
+    # LIBRARY
+    # -------------------------
     cursor.execute("""
-        CREATE TABLE IF NOT EXISTS ratings (
+        CREATE TABLE IF NOT EXISTS library (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
-            user_id INTEGER,
-            content_id INTEGER,
-            rating INTEGER,
+            user_id INTEGER NOT NULL,
+            content_id INTEGER NOT NULL,
+            status TEXT NOT NULL,
             FOREIGN KEY(user_id) REFERENCES users(id),
             FOREIGN KEY(content_id) REFERENCES contents(id)
         );
     """)
 
-    # Yorumlar
+    # -------------------------
+    # REVIEWS
+    # -------------------------
     cursor.execute("""
         CREATE TABLE IF NOT EXISTS reviews (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
-            user_id INTEGER,
-            content_id INTEGER,
-            text TEXT,
+            user_id INTEGER NOT NULL,
+            content_id INTEGER NOT NULL,
+            rating INTEGER,
+            comment TEXT,
             created_at TEXT,
             FOREIGN KEY(user_id) REFERENCES users(id),
             FOREIGN KEY(content_id) REFERENCES contents(id)
         );
     """)
 
-    # Kütüphane listeleri
+    # -------------------------
+    # LIKES
+    # -------------------------
     cursor.execute("""
-    CREATE TABLE IF NOT EXISTS library (
-        id INTEGER PRIMARY KEY AUTOINCREMENT,
-        user_id INTEGER NOT NULL,
-        content_id INTEGER NOT NULL,
-        status TEXT NOT NULL,
-        FOREIGN KEY(user_id) REFERENCES users(id),
-        FOREIGN KEY(content_id) REFERENCES contents(id)
-    )
-""")
+        CREATE TABLE IF NOT EXISTS likes (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            user_id INTEGER NOT NULL,
+            content_id INTEGER NOT NULL,
+            created_at TEXT,
+            UNIQUE(user_id, content_id),
+            FOREIGN KEY(user_id) REFERENCES users(id),
+            FOREIGN KEY(content_id) REFERENCES contents(id)
+        );
+    """)
 
-    # Aktivite tablosu
+    # -------------------------
+    # ACTIVITIES
+    # -------------------------
     cursor.execute("""
         CREATE TABLE IF NOT EXISTS activities (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
-            user_id INTEGER,
+            user_id INTEGER NOT NULL,
             content_id INTEGER,
-            type TEXT,
-            reference_id INTEGER,
+            action TEXT NOT NULL,
             created_at TEXT,
             FOREIGN KEY(user_id) REFERENCES users(id),
             FOREIGN KEY(content_id) REFERENCES contents(id)
@@ -93,6 +110,7 @@ def create_tables():
 
     conn.commit()
     conn.close()
+
 
 if __name__ == "__main__":
     create_tables()

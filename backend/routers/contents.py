@@ -130,4 +130,62 @@ def get_content_detail(content_id: int):
         "cover_url": data[6]
     }
 
+@router.get("/stats/{content_id}")
+def get_content_stats(content_id: int):
+    conn = sqlite3.connect("database/app.db")
+    cursor = conn.cursor()
+
+    # İçerik bilgisi
+    cursor.execute("""
+        SELECT id, title, description, year, cover_url
+        FROM contents
+        WHERE id=?
+    """, (content_id,))
+    
+    content = cursor.fetchone()
+    if not content:
+        conn.close()
+        raise HTTPException(status_code=404, detail="İçerik bulunamadı.")
+
+    # Yorum sayısı
+    cursor.execute("SELECT COUNT(*) FROM reviews WHERE content_id=?", (content_id,))
+    review_count = cursor.fetchone()[0]
+
+    # Ortalama rating
+    cursor.execute("SELECT AVG(rating) FROM reviews WHERE content_id=? AND rating IS NOT NULL", 
+                   (content_id,))
+    avg_rating = cursor.fetchone()[0]
+    if avg_rating is None:
+        avg_rating = 0
+
+    # Son yorum
+    cursor.execute("""
+        SELECT comment, created_at
+        FROM reviews
+        WHERE content_id=?
+        ORDER BY created_at DESC
+        LIMIT 1
+    """, (content_id,))
+    last_comment = cursor.fetchone()
+
+    # Beğeni (like) sistemini biraz sonra ekleyeceğiz
+    like_count = 0
+
+    conn.close()
+
+    return {
+        "content_id": content_id,
+        "title": content[1],
+        "description": content[2],
+        "year": content[3],
+        "cover_url": content[4],
+        "review_count": review_count,
+        "average_rating": round(avg_rating, 2),
+        "last_comment": last_comment[0] if last_comment else None,
+        "last_comment_time": last_comment[1] if last_comment else None,
+        "like_count": like_count
+    }
+
+
+
 
