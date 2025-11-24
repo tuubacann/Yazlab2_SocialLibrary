@@ -1,16 +1,20 @@
 from fastapi import APIRouter, HTTPException
-import sqlite3
 from pydantic import BaseModel
+import sqlite3
 
 router = APIRouter(
     prefix="/library",
     tags=["Library"]
 )
 
+# ----------------------------
+# Pydantic Model
+# ----------------------------
 class LibraryAdd(BaseModel):
     user_id: int
     content_id: int
     status: str   # watched, to_watch, read, to_read
+
 
 # ----------------------------
 # İçeriği Kütüphaneye Ekle
@@ -18,32 +22,31 @@ class LibraryAdd(BaseModel):
 @router.post("/add")
 def add_to_library(data: LibraryAdd):
     conn = sqlite3.connect("database/app.db")
-    cursor = conn.cursor()
+    cur = conn.cursor()
 
     # Kullanıcı var mı?
-    cursor.execute("SELECT id FROM users WHERE id=?", (data.user_id,))
-    if not cursor.fetchone():
+    cur.execute("SELECT id FROM users WHERE id=?", (data.user_id,))
+    if cur.fetchone() is None:
         conn.close()
-        raise HTTPException(status_code=404, detail="Kullanıcı bulunamadı.")
+        raise HTTPException(404, "Kullanıcı bulunamadı.")
 
     # İçerik var mı?
-    cursor.execute("SELECT id FROM contents WHERE id=?", (data.content_id,))
-    if not cursor.fetchone():
+    cur.execute("SELECT id FROM contents WHERE id=?", (data.content_id,))
+    if cur.fetchone() is None:
         conn.close()
-        raise HTTPException(status_code=404, detail="İçerik bulunamadı.")
+        raise HTTPException(404, "İçerik bulunamadı.")
 
-    # Daha önce eklenmiş mi?
-    cursor.execute("""
+    # Aynı içerik daha önce eklenmiş mi?
+    cur.execute("""
         SELECT id FROM library
         WHERE user_id=? AND content_id=?
     """, (data.user_id, data.content_id))
-    exists = cursor.fetchone()
-
-    if exists:
+    if cur.fetchone():
         conn.close()
         return {"message": "Zaten kütüphanede var."}
 
-    cursor.execute("""
+    # Ekleme işlemi
+    cur.execute("""
         INSERT INTO library (user_id, content_id, status)
         VALUES (?, ?, ?)
     """, (data.user_id, data.content_id, data.status))
@@ -53,41 +56,48 @@ def add_to_library(data: LibraryAdd):
 
     return {"message": "Kütüphaneye eklendi."}
 
+
 # ----------------------------
 # Durum Güncelleme
 # ----------------------------
-@router.put("/update")
-def update_library(user_id: int, content_id: int, status: str):
+@router.put("/update/{user_id}/{content_id}")
+def update_status(user_id: int, content_id: int, status: str):
     conn = sqlite3.connect("database/app.db")
-    cursor = conn.cursor()
+    cur = conn.cursor()
 
-    cursor.execute("""
+    cur.execute("""
         UPDATE library
         SET status=?
         WHERE user_id=? AND content_id=?
     """, (status, user_id, content_id))
+
+    if cur.rowcount == 0:
+        conn.close()
+        raise HTTPException(status_code=404, detail="Kayıt bulunamadı.")
 
     conn.commit()
     conn.close()
 
     return {"message": "Durum güncellendi."}
 
+
 # ----------------------------
-# Kütüphaneyi Listele
+# Kullanıcının Kütüphanesini Listele
 # ----------------------------
 @router.get("/{user_id}")
 def get_library(user_id: int):
     conn = sqlite3.connect("database/app.db")
-    cursor = conn.cursor()
+    cur = conn.cursor()
 
-    cursor.execute("""
-        SELECT library.content_id, library.status, contents.title, contents.cover_url
+    cur.execute("""
+        SELECT library.content_id, library.status,
+               contents.title, contents.cover_url
         FROM library
         JOIN contents ON library.content_id = contents.id
         WHERE library.user_id=?
     """, (user_id,))
 
-    rows = cursor.fetchall()
+    rows = cur.fetchall()
     conn.close()
 
     return [

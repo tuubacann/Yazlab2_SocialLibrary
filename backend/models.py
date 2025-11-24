@@ -4,12 +4,12 @@ DB_PATH = "database/app.db"
 
 def create_tables():
     conn = sqlite3.connect(DB_PATH)
-    cursor = conn.cursor()
+    cur = conn.cursor()
 
-    # -------------------------
+    # -----------------------------------
     # USERS
-    # -------------------------
-    cursor.execute("""
+    # -----------------------------------
+    cur.execute("""
         CREATE TABLE IF NOT EXISTS users (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             username TEXT UNIQUE NOT NULL,
@@ -20,10 +20,10 @@ def create_tables():
         );
     """)
 
-    # -------------------------
+    # -----------------------------------
     # FOLLOWS
-    # -------------------------
-    cursor.execute("""
+    # -----------------------------------
+    cur.execute("""
         CREATE TABLE IF NOT EXISTS follows (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             follower_id INTEGER NOT NULL,
@@ -33,10 +33,10 @@ def create_tables():
         );
     """)
 
-    # -------------------------
+    # -----------------------------------
     # CONTENTS (Movies / Books)
-    # -------------------------
-    cursor.execute("""
+    # -----------------------------------
+    cur.execute("""
         CREATE TABLE IF NOT EXISTS contents (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             external_id TEXT,
@@ -48,10 +48,10 @@ def create_tables():
         );
     """)
 
-    # -------------------------
+    # -----------------------------------
     # LIBRARY
-    # -------------------------
-    cursor.execute("""
+    # -----------------------------------
+    cur.execute("""
         CREATE TABLE IF NOT EXISTS library (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             user_id INTEGER NOT NULL,
@@ -62,10 +62,10 @@ def create_tables():
         );
     """)
 
-    # -------------------------
+    # -----------------------------------
     # REVIEWS
-    # -------------------------
-    cursor.execute("""
+    # -----------------------------------
+    cur.execute("""
         CREATE TABLE IF NOT EXISTS reviews (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             user_id INTEGER NOT NULL,
@@ -78,10 +78,10 @@ def create_tables():
         );
     """)
 
-    # -------------------------
+    # -----------------------------------
     # LIKES
-    # -------------------------
-    cursor.execute("""
+    # -----------------------------------
+    cur.execute("""
         CREATE TABLE IF NOT EXISTS likes (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             user_id INTEGER NOT NULL,
@@ -93,10 +93,10 @@ def create_tables():
         );
     """)
 
-    # -------------------------
-    # ACTIVITIES
-    # -------------------------
-    cursor.execute("""
+    # -----------------------------------
+    # ACTIVITIES (Feed sistemi için)
+    # -----------------------------------
+    cur.execute("""
         CREATE TABLE IF NOT EXISTS activities (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             user_id INTEGER NOT NULL,

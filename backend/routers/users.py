@@ -10,7 +10,6 @@ router = APIRouter(
 # ----------------------------
 # MODELLER
 # ----------------------------
-
 class UserCreate(BaseModel):
     username: str
     email: str
@@ -21,23 +20,27 @@ class UserUpdate(BaseModel):
     email: str
     password: str
 
+class FollowModel(BaseModel):
+    my_id: int
+    target_id: int
+
 
 # ----------------------------
 # KULLANICI OLUŞTUR
 # ----------------------------
-
 @router.post("/create")
 def create_user(data: UserCreate):
     conn = sqlite3.connect("database/app.db")
-    cursor = conn.cursor()
+    cur = conn.cursor()
 
-    # Username veya email var mı?
-    cursor.execute("SELECT id FROM users WHERE username=? OR email=?", (data.username, data.email))
-    if cursor.fetchone():
+    # Kullanıcı adı veya email var mı?
+    cur.execute("SELECT id FROM users WHERE username=? OR email=?", (data.username, data.email))
+    if cur.fetchone():
         conn.close()
         raise HTTPException(status_code=400, detail="Kullanıcı adı veya email zaten kayıtlı.")
 
-    cursor.execute("""
+    # Yeni kullanıcı ekle
+    cur.execute("""
         INSERT INTO users (username, email, password)
         VALUES (?, ?, ?)
     """, (data.username, data.email, data.password))
@@ -49,47 +52,51 @@ def create_user(data: UserCreate):
 
 
 # ----------------------------
-# KULLANICI PROFİL GETİR
+# KULLANICI PROFİLİ GETİR
 # ----------------------------
-
 @router.get("/{user_id}")
 def get_user_profile(user_id: int):
     conn = sqlite3.connect("database/app.db")
-    cursor = conn.cursor()
+    cur = conn.cursor()
 
-    cursor.execute("""
-        SELECT id, username, email
+    cur.execute("""
+        SELECT id, username, email, avatar, bio
         FROM users
         WHERE id=?
     """, (user_id,))
 
-    row = cursor.fetchone()
+    user = cur.fetchone()
     conn.close()
 
-    if not row:
+    if not user:
         raise HTTPException(status_code=404, detail="Kullanıcı bulunamadı.")
 
     return {
-        "id": row[0],
-        "username": row[1],
-        "email": row[2]
+        "id": user[0],
+        "username": user[1],
+        "email": user[2],
+        "avatar": user[3],
+        "bio": user[4]
     }
 
 
 # ----------------------------
-# KULLANICI PROFİL GÜNCELLE
+# PROFİL GÜNCELLE
 # ----------------------------
-
 @router.put("/update_profile/{user_id}")
 def update_user(user_id: int, data: UserUpdate):
     conn = sqlite3.connect("database/app.db")
-    cursor = conn.cursor()
+    cur = conn.cursor()
 
-    cursor.execute("""
+    cur.execute("""
         UPDATE users
         SET username=?, email=?, password=?
         WHERE id=?
     """, (data.username, data.email, data.password, user_id))
+
+    if cur.rowcount == 0:
+        conn.close()
+        raise HTTPException(status_code=404, detail="Kullanıcı bulunamadı.")
 
     conn.commit()
     conn.close()
@@ -100,25 +107,39 @@ def update_user(user_id: int, data: UserUpdate):
 # ----------------------------
 # TAKİP ET
 # ----------------------------
-
-@router.post("/follow/{target_id}")
-def follow_user(target_id: int, my_id: int):
-    if target_id == my_id:
+@router.post("/follow")
+def follow_user(data: FollowModel):
+    if data.my_id == data.target_id:
         raise HTTPException(status_code=400, detail="Kendini takip edemezsin.")
 
     conn = sqlite3.connect("database/app.db")
-    cursor = conn.cursor()
+    cur = conn.cursor()
 
-    # Var mı kontrol
-    cursor.execute("SELECT id FROM follows WHERE follower_id=? AND following_id=?", (my_id, target_id))
-    if cursor.fetchone():
+    # Kullanıcılar var mı?
+    cur.execute("SELECT id FROM users WHERE id=?", (data.my_id,))
+    if cur.fetchone() is None:
+        conn.close()
+        raise HTTPException(status_code=404, detail="Takip eden kullanıcı bulunamadı.")
+
+    cur.execute("SELECT id FROM users WHERE id=?", (data.target_id,))
+    if cur.fetchone() is None:
+        conn.close()
+        raise HTTPException(status_code=404, detail="Takip edilecek kullanıcı bulunamadı.")
+
+    # Zaten takip ediyor mu?
+    cur.execute("""
+        SELECT id FROM follows
+        WHERE follower_id=? AND following_id=?
+    """, (data.my_id, data.target_id))
+    if cur.fetchone():
         conn.close()
         return {"message": "Zaten takip ediyorsun."}
 
-    cursor.execute("""
+    # Takip ekle
+    cur.execute("""
         INSERT INTO follows (follower_id, following_id)
         VALUES (?, ?)
-    """, (my_id, target_id))
+    """, (data.my_id, data.target_id))
 
     conn.commit()
     conn.close()
@@ -129,16 +150,19 @@ def follow_user(target_id: int, my_id: int):
 # ----------------------------
 # TAKİPTEN ÇIK
 # ----------------------------
-
-@router.delete("/unfollow/{target_id}")
-def unfollow_user(target_id: int, my_id: int):
+@router.delete("/unfollow")
+def unfollow_user(data: FollowModel):
     conn = sqlite3.connect("database/app.db")
-    cursor = conn.cursor()
+    cur = conn.cursor()
 
-    cursor.execute("""
+    cur.execute("""
         DELETE FROM follows
         WHERE follower_id=? AND following_id=?
-    """, (my_id, target_id))
+    """, (data.my_id, data.target_id))
+
+    if cur.rowcount == 0:
+        conn.close()
+        raise HTTPException(status_code=404, detail="Takip ilişkisi bulunamadı.")
 
     conn.commit()
     conn.close()
@@ -147,44 +171,48 @@ def unfollow_user(target_id: int, my_id: int):
 
 
 # ----------------------------
-# TAKİPÇİLER LİSTESİ
+# TAKİPÇİLER
 # ----------------------------
-
 @router.get("/{user_id}/followers")
 def get_followers(user_id: int):
     conn = sqlite3.connect("database/app.db")
-    cursor = conn.cursor()
+    cur = conn.cursor()
 
-    cursor.execute("""
-        SELECT users.id, users.username
+    cur.execute("""
+        SELECT users.id, users.username, users.avatar
         FROM follows
         JOIN users ON follows.follower_id = users.id
         WHERE follows.following_id=?
     """, (user_id,))
 
-    rows = cursor.fetchall()
+    rows = cur.fetchall()
     conn.close()
 
-    return [{"id": r[0], "username": r[1]} for r in rows]
+    return [
+        {"id": r[0], "username": r[1], "avatar": r[2]}
+        for r in rows
+    ]
 
 
 # ----------------------------
-# TAKİP EDİLENLER LİSTESİ
+# TAKİP EDİLENLER
 # ----------------------------
-
 @router.get("/{user_id}/following")
 def get_following(user_id: int):
     conn = sqlite3.connect("database/app.db")
-    cursor = conn.cursor()
+    cur = conn.cursor()
 
-    cursor.execute("""
-        SELECT users.id, users.username
+    cur.execute("""
+        SELECT users.id, users.username, users.avatar
         FROM follows
         JOIN users ON follows.following_id = users.id
         WHERE follows.follower_id=?
     """, (user_id,))
 
-    rows = cursor.fetchall()
+    rows = cur.fetchall()
     conn.close()
 
-    return [{"id": r[0], "username": r[1]} for r in rows]
+    return [
+        {"id": r[0], "username": r[1], "avatar": r[2]}
+        for r in rows
+    ]
