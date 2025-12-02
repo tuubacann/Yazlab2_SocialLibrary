@@ -12,9 +12,8 @@ import {
   CircularProgress,
   Alert,
 } from "@mui/material";
-import client from "./client.js";
-import { getUserId } from "./utils/users.js";
-import ContentCard from "./ContentCard.jsx";
+import client from "./client.js"; 
+import ContentCard from "./ContentCard";
 
 function SearchPage() {
   const [tab, setTab] = useState("movie");
@@ -34,14 +33,15 @@ function SearchPage() {
     setResults([]);
 
     try {
+      // Backend’deki doğru endpointler:
       const endpoint =
-        tab === "movie" ? "/contents/search_movie" : "/contents/search_book";
+        tab === "movie" ? "/search/movies" : "/search/books";
 
       const res = await client.get(endpoint, {
-        params: { query },
+        params: { q: query },
       });
 
-      setResults(res.data.results || []);
+      setResults(res.data || []);
     } catch (err) {
       setError("Arama sırasında bir hata oluştu.");
     } finally {
@@ -52,12 +52,12 @@ function SearchPage() {
   const handleSave = async (item) => {
     try {
       const payload = {
-        external_id: String(item.id),
+        external_id: String(item.id || item.title),
         type: tab === "movie" ? "movie" : "book",
         title: item.title,
         description: item.overview || item.description || null,
-        year: item.year ? Number(item.year) || null : null,
-        cover_url: item.poster || item.cover || null,
+        year: item.release_date?.split("-")[0] || null,
+        cover_url: item.poster || item.thumbnail || null,
       };
 
       const res = await client.post("/contents/save", payload);
@@ -149,14 +149,14 @@ function SearchPage() {
 
       {!loading && results.length > 0 && (
         <Grid container spacing={3}>
-          {results.map((item) => (
-            <Grid item xs={12} sm={6} md={4} key={item.id}>
+          {results.map((item, index) => (
+            <Grid item xs={12} sm={6} md={4} key={index}>
               <ContentCard
-                type={tab === "movie" ? "movie" : "book"}
+                type={tab}
                 title={item.title}
                 description={item.overview || item.description}
-                year={item.year}
-                coverUrl={item.poster || item.cover}
+                year={item.release_date || item.year}
+                coverUrl={item.poster || item.thumbnail}
                 onSave={() => handleSave(item)}
               />
             </Grid>
