@@ -1,7 +1,7 @@
 from fastapi import FastAPI
 from dotenv import load_dotenv
 from fastapi.middleware.cors import CORSMiddleware
-
+from backend.routers import library
 # ENV yükle
 load_dotenv()
 

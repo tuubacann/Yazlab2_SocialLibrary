@@ -25,12 +25,15 @@ async def search_books(query: str):
 
         for item in data.get("items", []):
             info = item.get("volumeInfo", {})
+
             results.append({
+                "id": item.get("id"),  # GOOGLE BOOKS ID EKLENDİ ✔
                 "title": info.get("title"),
                 "authors": info.get("authors"),
                 "description": info.get("description"),
                 "page_count": info.get("pageCount"),
-                "thumbnail": info.get("imageLinks", {}).get("thumbnail")
+                "thumbnail": info.get("imageLinks", {}).get("thumbnail"),
+                "published_date": info.get("publishedDate")
             })
 
         return results

@@ -1,18 +1,15 @@
 from fastapi import APIRouter, HTTPException
-import requests
 from pydantic import BaseModel
 import sqlite3
+import requests
 
-router = APIRouter(
-    prefix="/contents",
-    tags=["Contents"]
-)
+router = APIRouter(prefix="/contents", tags=["Contents"])
 
 TMDB_API_KEY = "7c65b0a66ca6fb836826705f18def722"
 
-# --------------------
+# ============================
 # MOVIE SEARCH
-# --------------------
+# ============================
 @router.get("/search_movie")
 def search_movie(query: str):
     if not query:
@@ -29,19 +26,19 @@ def search_movie(query: str):
     results = []
     for movie in data.get("results", []):
         results.append({
-            "id": movie.get("id"),
+            "id": movie.get("id"),  
             "title": movie.get("title"),
             "overview": movie.get("overview"),
             "year": movie.get("release_date", "")[:4],
-            "poster": f"https://image.tmdb.org/t/p/w500{movie.get('poster_path')}" if movie.get("poster_path") else None
+            "cover": f"https://image.tmdb.org/t/p/w500{movie.get('poster_path')}" if movie.get("poster_path") else None
         })
 
     return {"results": results}
 
 
-# --------------------
+# ============================
 # BOOK SEARCH
-# --------------------
+# ============================
 @router.get("/search_book")
 def search_book(query: str):
     if not query:
@@ -58,10 +55,10 @@ def search_book(query: str):
     results = []
     for item in data.get("items", []):
         info = item.get("volumeInfo", {})
+
         results.append({
-            "id": item.get("id"),
+            "id": item.get("id"),               # Google Books id (string)
             "title": info.get("title"),
-            "authors": info.get("authors"),
             "description": info.get("description"),
             "year": info.get("publishedDate", "")[:4],
             "cover": info.get("imageLinks", {}).get("thumbnail")
@@ -70,24 +67,24 @@ def search_book(query: str):
     return {"results": results}
 
 
-# --------------------
+# ============================
 # SAVE CONTENT
-# --------------------
+# ============================
 class ContentSave(BaseModel):
     external_id: str
-    type: str   # movie/book
+    type: str
     title: str
     description: str | None = None
     year: int | None = None
     cover_url: str | None = None
 
 @router.post("/save")
-def save_content(content: ContentSave):
+def save_content(payload: ContentSave):
     conn = sqlite3.connect("database/app.db")
     cursor = conn.cursor()
 
-    cursor.execute("SELECT id FROM contents WHERE external_id=? AND type=?",
-                   (content.external_id, content.type))
+    cursor.execute("SELECT id FROM contents WHERE external_id=? AND type=?", 
+                   (payload.external_id, payload.type))
     exists = cursor.fetchone()
 
     if exists:
@@ -97,17 +94,18 @@ def save_content(content: ContentSave):
     cursor.execute("""
         INSERT INTO contents (external_id, type, title, description, year, cover_url)
         VALUES (?, ?, ?, ?, ?, ?)
-    """, (content.external_id, content.type, content.title, content.description, content.year, content.cover_url))
+    """, (payload.external_id, payload.type, payload.title, payload.description, payload.year, payload.cover_url))
 
     conn.commit()
-    cid = cursor.lastrowid
+    new_id = cursor.lastrowid
     conn.close()
-    return {"message": "İçerik eklendi.", "content_id": cid}
+
+    return {"message": "İçerik kaydedildi.", "content_id": new_id}
 
 
-# --------------------
-# CONTENT DETAIL
-# --------------------
+# ============================
+# CONTENT DETAIL (internal id)
+# ============================
 @router.get("/{content_id}")
 def get_content_detail(content_id: int):
     conn = sqlite3.connect("database/app.db")
@@ -126,8 +124,8 @@ def get_content_detail(content_id: int):
         raise HTTPException(status_code=404, detail="İçerik bulunamadı.")
 
     return {
-        "id": row[0],
-        "external_id": row[1],
+        "id": row[0],               # internal numeric id
+        "external_id": row[1],      # google or tmdb id
         "type": row[2],
         "title": row[3],
         "description": row[4],
@@ -136,43 +134,36 @@ def get_content_detail(content_id: int):
     }
 
 
-# --------------------
-# CONTENT STATISTICS
-# --------------------
+# ============================
+# CONTENT STATS
+# ============================
 @router.get("/stats/{content_id}")
 def get_content_stats(content_id: int):
     conn = sqlite3.connect("database/app.db")
     cursor = conn.cursor()
 
-    cursor.execute("""
-        SELECT title, description, year, cover_url
-        FROM contents
-        WHERE id=?
-    """, (content_id,))
+    cursor.execute("SELECT title, description, year, cover_url FROM contents WHERE id=?", (content_id,))
     info = cursor.fetchone()
 
     if not info:
         conn.close()
         raise HTTPException(status_code=404, detail="İçerik bulunamadı.")
 
-    # review count
     cursor.execute("SELECT COUNT(*) FROM reviews WHERE content_id=?", (content_id,))
     review_count = cursor.fetchone()[0]
 
-    # rating average
     cursor.execute("SELECT AVG(rating) FROM reviews WHERE content_id=? AND rating IS NOT NULL", (content_id,))
     avg_rating = cursor.fetchone()[0] or 0
 
-    # last comment
     cursor.execute("""
         SELECT comment, created_at
         FROM reviews
         WHERE content_id=?
-        ORDER BY created_at DESC LIMIT 1
+        ORDER BY created_at DESC
+        LIMIT 1
     """, (content_id,))
     last = cursor.fetchone()
 
-    # like count
     cursor.execute("SELECT COUNT(*) FROM likes WHERE content_id=?", (content_id,))
     like_count = cursor.fetchone()[0]
 

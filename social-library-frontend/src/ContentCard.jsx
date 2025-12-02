@@ -1,4 +1,3 @@
-// src/components/ContentCard.jsx
 import { useNavigate } from "react-router-dom";
 import {
   Card,
@@ -9,24 +8,25 @@ import {
   Button,
   Chip,
   Stack,
-  Box,
 } from "@mui/material";
 
 function ContentCard({
-  id,
-  type,            // "movie" | "book"
+  contentId,   // 🔥 gerçek içerik ID (library için)
+  type,
   title,
   description,
   year,
   coverUrl,
-  onSave,          // kütüphaneye ekleme fonksiyonu
+  onSave,
 }) {
   const navigate = useNavigate();
   const label = type === "movie" ? "Film" : "Kitap";
 
   return (
     <Card
-      onClick={() => navigate(`/content/${id}`)}
+      onClick={() => {
+        if (contentId) navigate(`/content/${contentId}`);
+      }}
       sx={{
         height: "100%",
         display: "flex",
@@ -38,10 +38,9 @@ function ContentCard({
         transition: "0.25s",
         "&:hover": {
           borderColor: "rgba(99,102,241,0.7)",
-          transform: "translateY(-4px)",
+          transform: contentId ? "translateY(-4px)" : "none",
         },
       }}
-      elevation={0}
     >
       {coverUrl && (
         <CardMedia
@@ -58,42 +57,14 @@ function ContentCard({
       )}
 
       <CardContent sx={{ flexGrow: 1 }}>
-        <Stack
-          direction="row"
-          justifyContent="space-between"
-          alignItems="center"
-          mb={1}
-        >
-          <Typography
-            gutterBottom
-            variant="h6"
-            component="div"
-            sx={{ fontWeight: 600 }}
-          >
+        <Stack direction="row" justifyContent="space-between" mb={1}>
+          <Typography variant="h6" sx={{ fontWeight: 600 }}>
             {title}
           </Typography>
-
-          <Chip
-            label={label}
-            size="small"
-            color="primary"
-            sx={{ fontWeight: 500 }}
-          />
+          <Chip label={label} color="primary" size="small" />
         </Stack>
 
-        {year && (
-          <Typography
-            variant="caption"
-            sx={{ color: "rgba(148,163,184,0.95)", display: "block", mb: 1 }}
-          >
-            {year}
-          </Typography>
-        )}
-
-        <Typography
-          variant="body2"
-          sx={{ color: "rgba(148,163,184,0.9)" }}
-        >
+        <Typography sx={{ opacity: 0.7 }}>
           {description
             ? description.slice(0, 180) +
               (description.length > 180 ? "..." : "")
@@ -101,11 +72,7 @@ function ContentCard({
         </Typography>
       </CardContent>
 
-      {/* Bu alan kartın dışına tıklanınca çalışmasın diye stopPropagation kullanıyoruz */}
-      <CardActions
-        onClick={(e) => e.stopPropagation()}
-        sx={{ p: 2, pt: 0 }}
-      >
+      <CardActions onClick={(e) => e.stopPropagation()} sx={{ p: 2 }}>
         <Button
           size="small"
           variant="contained"

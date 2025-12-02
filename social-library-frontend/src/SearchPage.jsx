@@ -12,7 +12,8 @@ import {
   CircularProgress,
   Alert,
 } from "@mui/material";
-import client from "./client.js"; 
+
+import client from "./client.js";
 import ContentCard from "./ContentCard";
 
 function SearchPage() {
@@ -33,15 +34,14 @@ function SearchPage() {
     setResults([]);
 
     try {
-      // Backend’deki doğru endpointler:
       const endpoint =
-        tab === "movie" ? "/search/movies" : "/search/books";
+        tab === "movie" ? "/contents/search_movie" : "/contents/search_book";
 
       const res = await client.get(endpoint, {
-        params: { q: query },
+        params: { query },
       });
 
-      setResults(res.data || []);
+      setResults(res.data.results);
     } catch (err) {
       setError("Arama sırasında bir hata oluştu.");
     } finally {
@@ -49,23 +49,35 @@ function SearchPage() {
     }
   };
 
-  const handleSave = async (item) => {
-    try {
-      const payload = {
-        external_id: String(item.id || item.title),
-        type: tab === "movie" ? "movie" : "book",
-        title: item.title,
-        description: item.overview || item.description || null,
-        year: item.release_date?.split("-")[0] || null,
-        cover_url: item.poster || item.thumbnail || null,
-      };
+ const handleSave = async (item) => {
+  try {
+    // 1) İçeriği kaydet
+    const payload = {
+      external_id: String(item.id),
+      type: tab,
+      title: item.title,
+      description: item.overview || item.description || null,
+      year: item.year || null,
+      cover_url: item.poster || item.cover || null,
+    };
 
-      const res = await client.post("/contents/save", payload);
-      window.alert(res.data.message || "İçerik kaydedildi.");
-    } catch (err) {
-      window.alert("Kaydetme sırasında hata oluştu.");
-    }
-  };
+    const res1 = await client.post("/contents/save", payload);
+    const contentId = res1.data.content_id;
+
+    // 2) Kütüphaneye ekle
+    await client.post("/library/add", {
+      user_id: 1,            // seçili kullanıcı
+      content_id: contentId,
+      status: tab === "movie" ? "to_watch" : "to_read",
+    });
+
+    alert("Kütüphaneye eklendi! (ID: " + contentId + ")");
+  } catch (err) {
+    console.log(err);
+    alert("Kaydedilirken bir hata oluştu.");
+  }
+};
+
 
   return (
     <Box>
@@ -73,104 +85,46 @@ function SearchPage() {
         İçerik Ara
       </Typography>
 
-      <Typography
-        variant="body2"
-        sx={{ mb: 2, color: "rgba(148,163,184,0.9)" }}
-      >
-        Film ve kitapları TMDb ve Google Books üzerinden arayıp
-        kütüphanene ekleyebilirsin.
-      </Typography>
-
-      <Box
-        sx={{
-          mb: 3,
-          p: 2.5,
-          borderRadius: 3,
-          backgroundColor: "rgba(15,23,42,0.9)",
-          border: "1px solid rgba(148,163,184,0.4)",
-        }}
-      >
-        <Tabs
-          value={tab}
-          onChange={(_, v) => setTab(v)}
-          textColor="primary"
-          indicatorColor="primary"
-          sx={{ mb: 2 }}
-        >
+      <Box sx={{ mb: 3, p: 2.5 }}>
+        <Tabs value={tab} onChange={(_, v) => setTab(v)}>
           <Tab value="movie" label="Film Ara" />
           <Tab value="book" label="Kitap Ara" />
         </Tabs>
 
-        <Stack
-          direction={{ xs: "column", sm: "row" }}
-          spacing={2}
-          alignItems="center"
-        >
+        <Stack direction="row" spacing={2} sx={{ mt: 2 }}>
           <TextField
             fullWidth
-            variant="outlined"
             size="small"
-            placeholder={
-              tab === "movie"
-                ? "Örn: Interstellar, Inception..."
-                : "Örn: Suç ve Ceza, Dune..."
-            }
+            placeholder="Aramak istediğiniz şeyi yazın..."
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            sx={{
-              "& .MuiOutlinedInput-root": {
-                borderRadius: 999,
-                backgroundColor: "rgba(15,23,42,0.9)",
-              },
-            }}
           />
-          <Button
-            variant="contained"
-            size="medium"
-            onClick={handleSearch}
-            sx={{ textTransform: "none", borderRadius: 999, px: 3 }}
-          >
+          <Button variant="contained" onClick={handleSearch}>
             Ara
           </Button>
         </Stack>
 
-        {error && (
-          <Alert severity="error" sx={{ mt: 2 }}>
-            {error}
-          </Alert>
-        )}
+        {error && <Alert severity="error">{error}</Alert>}
       </Box>
 
-      {loading && (
-        <Box sx={{ display: "flex", justifyContent: "center", mt: 4 }}>
-          <CircularProgress />
-        </Box>
-      )}
+      {loading && <CircularProgress />}
 
-      {!loading && results.length > 0 && (
+      {!loading && (
         <Grid container spacing={3}>
           {results.map((item, index) => (
             <Grid item xs={12} sm={6} md={4} key={index}>
               <ContentCard
-                type={tab}
-                title={item.title}
-                description={item.overview || item.description}
-                year={item.release_date || item.year}
-                coverUrl={item.poster || item.thumbnail}
-                onSave={() => handleSave(item)}
-              />
+              contentId={null} // arama ekranında detay yok
+              type={tab}
+              title={item.title}
+              description={item.overview || item.description}
+              year={item.year}
+              coverUrl={item.poster || item.cover}
+              onSave={() => handleSave(item)}
+            />
             </Grid>
           ))}
         </Grid>
-      )}
-
-      {!loading && !error && results.length === 0 && (
-        <Typography
-          variant="body2"
-          sx={{ mt: 3, color: "rgba(148,163,184,0.8)" }}
-        >
-          Henüz sonuç yok. Bir şeyler aramayı dene. ✨
-        </Typography>
       )}
     </Box>
   );
