@@ -8,7 +8,7 @@ import {
   Chip,
   Divider,
 } from "@mui/material";
-import client from "./client.js";
+import client from "./api/client.js";
 
 function ReviewList({ contentId, refresh }) {
   const [reviews, setReviews] = useState([]);

@@ -9,7 +9,7 @@ import {
   Stack,
   Paper,
 } from "@mui/material";
-import client from "./client.js";
+import client from "./api/client.js";
 import { getUserId } from "./utils/users.js";
 
 function AddReview({ contentId, onReviewAdded }) {

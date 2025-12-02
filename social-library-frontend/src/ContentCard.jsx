@@ -11,7 +11,7 @@ import {
 } from "@mui/material";
 
 function ContentCard({
-  contentId,   // 🔥 gerçek içerik ID (library için)
+  contentId,   // DB'deki gerçek içerik ID (library için)
   type,
   title,
   description,
@@ -22,11 +22,14 @@ function ContentCard({
   const navigate = useNavigate();
   const label = type === "movie" ? "Film" : "Kitap";
 
+  const handleCardClick = () => {
+    if (!contentId) return;   // arama sayfasında tıklanma engeli
+    navigate(`/content/${contentId}`);
+  };
+
   return (
     <Card
-      onClick={() => {
-        if (contentId) navigate(`/content/${contentId}`);
-      }}
+      onClick={handleCardClick}
       sx={{
         height: "100%",
         display: "flex",
@@ -34,10 +37,12 @@ function ContentCard({
         backgroundColor: "rgba(15,23,42,0.95)",
         borderRadius: 3,
         border: "1px solid rgba(148,163,184,0.3)",
-        cursor: "pointer",
+        cursor: contentId ? "pointer" : "default",
         transition: "0.25s",
         "&:hover": {
-          borderColor: "rgba(99,102,241,0.7)",
+          borderColor: contentId
+            ? "rgba(99,102,241,0.7)"
+            : "rgba(148,163,184,0.3)",
           transform: contentId ? "translateY(-4px)" : "none",
         },
       }}
@@ -72,7 +77,10 @@ function ContentCard({
         </Typography>
       </CardContent>
 
-      <CardActions onClick={(e) => e.stopPropagation()} sx={{ p: 2 }}>
+      <CardActions
+        onClick={(e) => e.stopPropagation()} // kart tıklamasını engelle
+        sx={{ p: 2 }}
+      >
         <Button
           size="small"
           variant="contained"

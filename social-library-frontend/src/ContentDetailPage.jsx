@@ -16,7 +16,7 @@ import {
   Button,
 } from "@mui/material";
 
-import client from "./client.js";
+import client from "./api/client.js";
 
 function ContentDetailPage() {
   const { id } = useParams(); 

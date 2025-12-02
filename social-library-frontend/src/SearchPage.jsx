@@ -13,8 +13,9 @@ import {
   Alert,
 } from "@mui/material";
 
-import client from "./client.js";
+import client from "./api/client.js";
 import ContentCard from "./ContentCard";
+import { getUserId } from "./utils/users.js";
 
 function SearchPage() {
   const [tab, setTab] = useState("movie");
@@ -43,41 +44,43 @@ function SearchPage() {
 
       setResults(res.data.results);
     } catch (err) {
+      console.error(err);
       setError("Arama sırasında bir hata oluştu.");
     } finally {
       setLoading(false);
     }
   };
 
- const handleSave = async (item) => {
-  try {
-    // 1) İçeriği kaydet
-    const payload = {
-      external_id: String(item.id),
-      type: tab,
-      title: item.title,
-      description: item.overview || item.description || null,
-      year: item.year || null,
-      cover_url: item.poster || item.cover || null,
-    };
+  const handleSave = async (item) => {
+    try {
+      const payload = {
+        external_id: String(item.id),
+        type: tab,
+        title: item.title,
+        description: item.overview || item.description || null,
+        year: item.year || null,
+        cover_url: item.cover || null,
+      };
 
-    const res1 = await client.post("/contents/save", payload);
-    const contentId = res1.data.content_id;
+      // 1) İçeriği kaydet
+      const res1 = await client.post("/contents/save", payload);
+      const contentId = res1.data.content_id;
 
-    // 2) Kütüphaneye ekle
-    await client.post("/library/add", {
-      user_id: 1,            // seçili kullanıcı
-      content_id: contentId,
-      status: tab === "movie" ? "to_watch" : "to_read",
-    });
+      // 2) Kütüphaneye ekle
+      const userId = getUserId();
 
-    alert("Kütüphaneye eklendi! (ID: " + contentId + ")");
-  } catch (err) {
-    console.log(err);
-    alert("Kaydedilirken bir hata oluştu.");
-  }
-};
+      await client.post("/library/add", {
+        user_id: Number(userId),
+        content_id: contentId,
+        status: tab === "movie" ? "to_watch" : "to_read",
+      });
 
+      alert("Kütüphaneye eklendi!");
+    } catch (err) {
+      console.error(err);
+      alert("Kaydedilirken bir hata oluştu.");
+    }
+  };
 
   return (
     <Box>
@@ -114,14 +117,14 @@ function SearchPage() {
           {results.map((item, index) => (
             <Grid item xs={12} sm={6} md={4} key={index}>
               <ContentCard
-              contentId={null} // arama ekranında detay yok
-              type={tab}
-              title={item.title}
-              description={item.overview || item.description}
-              year={item.year}
-              coverUrl={item.poster || item.cover}
-              onSave={() => handleSave(item)}
-            />
+                contentId={null}   // ❗ Arama ekranında tıklama kapalı
+                type={tab}
+                title={item.title}
+                description={item.overview || item.description}
+                year={item.year}
+                coverUrl={item.cover}
+                onSave={() => handleSave(item)}
+              />
             </Grid>
           ))}
         </Grid>

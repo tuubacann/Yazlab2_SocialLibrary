@@ -1,4 +1,4 @@
-// src/pages/LibraryPage.jsx
+// src/LibraryPage.jsx
 import { useEffect, useState } from "react";
 import {
   Box,
@@ -10,8 +10,8 @@ import {
 } from "@mui/material";
 
 import { useNavigate } from "react-router-dom";
-import client from "./client.js";
-import { getUserId } from "./utils/users.js";
+import client from "./api/client.js"; 
+import { getUserId } from "./utils/users.js";  
 
 function LibraryPage() {
   const [items, setItems] = useState([]);
@@ -21,12 +21,15 @@ function LibraryPage() {
 
   const loadLibrary = async () => {
     const userId = getUserId();
+    console.log("KULLANICI ID:", userId);
+
     if (!userId) return;
 
     setLoading(true);
 
     try {
       const res = await client.get(`/library/${userId}`);
+      console.log("KÜTÜPHANE GELEN DATA:", res.data);
       setItems(res.data || []);
     } catch (err) {
       console.error(err);
@@ -53,21 +56,18 @@ function LibraryPage() {
         Kütüphanem
       </Typography>
 
-      {/* Yükleniyor */}
       {loading && (
         <Box sx={{ display: "flex", justifyContent: "center", mt: 4 }}>
           <CircularProgress />
         </Box>
       )}
 
-      {/* Boş kütüphane */}
       {!loading && items.length === 0 && (
         <Typography sx={{ color: "rgba(200,200,200,0.6)", mt: 2 }}>
           Henüz kütüphanede içerik yok.
         </Typography>
       )}
 
-      {/* İçerikler */}
       <Grid container spacing={3} sx={{ mt: 1 }}>
         {items.map((item) => (
           <Grid item xs={12} sm={6} md={4} key={item.content_id}>
