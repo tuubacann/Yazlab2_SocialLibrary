@@ -1,4 +1,4 @@
-import { Link as RouterLink, useLocation } from "react-router-dom";
+import { Link as RouterLink, useLocation, Outlet } from "react-router-dom";
 import {
   AppBar,
   Toolbar,
@@ -11,8 +11,8 @@ import {
 } from "@mui/material";
 import { useState, useEffect } from "react";
 
-// DÜZELTİLMİŞ YOL:
 import { getUserId, setUserId } from "./utils/users.js";
+import ProfileModal from "./components/ProfileModal";
 
 const navItems = [
   { label: "Ana Sayfa", to: "/" },
@@ -21,9 +21,14 @@ const navItems = [
   { label: "Feed", to: "/feed" },
 ];
 
-function MainLayout({ children }) {
+function MainLayout() {
   const location = useLocation();
+
+  // Kullanıcı ID state
   const [userId, setUserIdState] = useState("");
+
+  // Profil modal state
+  const [profileOpen, setProfileOpen] = useState(false);
 
   useEffect(() => {
     const savedId = getUserId();
@@ -57,6 +62,8 @@ function MainLayout({ children }) {
         }}
       >
         <Toolbar sx={{ justifyContent: "space-between" }}>
+          
+          {/* LOGO */}
           <Typography
             variant="h6"
             component={RouterLink}
@@ -70,7 +77,9 @@ function MainLayout({ children }) {
             Social Library
           </Typography>
 
-          <Stack direction="row" spacing={1.5}>
+          {/* NAV BUTTONS */}
+          <Stack direction="row" spacing={1.5} alignItems="center">
+
             {navItems.map((item) => {
               const active = location.pathname === item.to;
               return (
@@ -92,6 +101,21 @@ function MainLayout({ children }) {
                 </Button>
               );
             })}
+
+            {/* PROFIL BUTONU */}
+            <Button
+              size="small"
+              onClick={() => setProfileOpen(true)}
+              sx={{
+                textTransform: "none",
+                borderRadius: 999,
+                px: 2.5,
+                color: "rgba(226,232,240,0.8)",
+              }}
+            >
+              Profil
+            </Button>
+
           </Stack>
         </Toolbar>
       </AppBar>
@@ -130,9 +154,13 @@ function MainLayout({ children }) {
         </Button>
       </Box>
 
+      {/* ANA SAYFA BURADA YÜKLENECEK */}
       <Container maxWidth="lg" sx={{ py: 4 }}>
-        {children}
+        <Outlet />
       </Container>
+
+      {/* PROFIL MODALI */}
+      <ProfileModal open={profileOpen} onClose={() => setProfileOpen(false)} />
     </Box>
   );
 }

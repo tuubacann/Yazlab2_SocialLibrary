@@ -8,8 +8,10 @@ router = APIRouter(
     tags=["Contents"],
 )
 
-# Gerçek doğru yol (backend/database/app.db)
-DB_PATH = "database/app.db"
+import os
+BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+DB_PATH = os.path.join(BASE_DIR, "database", "app.db")
+
 def get_conn():
     return sqlite3.connect(DB_PATH)
 

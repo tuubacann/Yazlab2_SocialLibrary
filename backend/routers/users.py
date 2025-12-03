@@ -3,6 +3,9 @@ from pydantic import BaseModel
 import sqlite3
 from datetime import datetime
 
+# DOĞRU DB PATH
+from backend.models import DB_PATH
+
 router = APIRouter(
     prefix="/users",
     tags=["Users"]
@@ -25,28 +28,35 @@ class FollowModel(BaseModel):
 
 @router.post("/create")
 def create_user(data: UserCreate):
-    conn = sqlite3.connect("database/app.db")
+    conn = sqlite3.connect(DB_PATH)
     cur = conn.cursor()
 
+    # Kullanıcı adı veya email zaten var mı?
     cur.execute("SELECT id FROM users WHERE username=? OR email=?", (data.username, data.email))
     if cur.fetchone():
         conn.close()
-        raise HTTPException(status_code=400, detail="Kullanıcı adı veya email zaten kayıtlı.")
+        raise HTTPException(status_code=400, detail="Bu kullanıcı adı veya bu email zaten kayıtlı.")
 
+    # Yeni kullanıcı ekle
     cur.execute("""
         INSERT INTO users (username, email, password)
         VALUES (?, ?, ?)
     """, (data.username, data.email, data.password))
 
     conn.commit()
+    new_id = cur.lastrowid
     conn.close()
 
-    return {"message": "Kullanıcı başarıyla oluşturuldu!"}
+    return {
+        "message": "Kayıt başarılı!",
+        "user_id": new_id
+    }
+
 
 
 @router.get("/{user_id}")
 def get_user_profile(user_id: int):
-    conn = sqlite3.connect("database/app.db")
+    conn = sqlite3.connect(DB_PATH)
     cur = conn.cursor()
 
     cur.execute("""
@@ -72,7 +82,7 @@ def get_user_profile(user_id: int):
 
 @router.put("/update_profile/{user_id}")
 def update_user(user_id: int, data: UserUpdate):
-    conn = sqlite3.connect("database/app.db")
+    conn = sqlite3.connect(DB_PATH)
     cur = conn.cursor()
 
     cur.execute("""
@@ -96,7 +106,7 @@ def follow_user(data: FollowModel):
     if data.my_id == data.target_id:
         raise HTTPException(status_code=400, detail="Kendini takip edemezsin.")
 
-    conn = sqlite3.connect("database/app.db")
+    conn = sqlite3.connect(DB_PATH)
     cur = conn.cursor()
 
     # Kullanıcılar var mı?
@@ -121,13 +131,11 @@ def follow_user(data: FollowModel):
 
     now = datetime.utcnow().isoformat()
 
-    # Takip ekle
     cur.execute("""
         INSERT INTO follows (follower_id, following_id)
         VALUES (?, ?)
     """, (data.my_id, data.target_id))
 
-    # Activity (not: content_id None, çünkü bu bir user ilişkisi)
     cur.execute("""
         INSERT INTO activities (user_id, content_id, action, created_at)
         VALUES (?, ?, ?, ?)
@@ -141,7 +149,7 @@ def follow_user(data: FollowModel):
 
 @router.delete("/unfollow")
 def unfollow_user(data: FollowModel):
-    conn = sqlite3.connect("database/app.db")
+    conn = sqlite3.connect(DB_PATH)
     cur = conn.cursor()
 
     cur.execute("""
@@ -153,7 +161,6 @@ def unfollow_user(data: FollowModel):
         conn.close()
         raise HTTPException(status_code=404, detail="Takip ilişkisi bulunamadı.")
 
-    # Activity kaydı
     cur.execute("""
         INSERT INTO activities (user_id, content_id, action, created_at)
         VALUES (?, ?, ?, ?)
@@ -167,7 +174,7 @@ def unfollow_user(data: FollowModel):
 
 @router.get("/{user_id}/followers")
 def get_followers(user_id: int):
-    conn = sqlite3.connect("database/app.db")
+    conn = sqlite3.connect(DB_PATH)
     cur = conn.cursor()
 
     cur.execute("""
@@ -188,7 +195,7 @@ def get_followers(user_id: int):
 
 @router.get("/{user_id}/following")
 def get_following(user_id: int):
-    conn = sqlite3.connect("database/app.db")
+    conn = sqlite3.connect(DB_PATH)
     cur = conn.cursor()
 
     cur.execute("""
@@ -205,3 +212,35 @@ def get_following(user_id: int):
         {"id": r[0], "username": r[1], "avatar": r[2]}
         for r in rows
     ]
+class UserLogin(BaseModel):
+    email: str
+    password: str
+
+
+@router.post("/login")
+def login_user(data: UserLogin):
+    conn = sqlite3.connect(DB_PATH)
+    cur = conn.cursor()
+
+    cur.execute("""
+        SELECT id, username, email, password
+        FROM users
+        WHERE email=?
+    """, (data.email,))
+    
+    user = cur.fetchone()
+    conn.close()
+
+    if not user:
+        raise HTTPException(status_code=401, detail="E-posta veya şifre hatalı.")
+
+    user_id, username, email, db_password = user
+
+    if data.password != db_password:
+        raise HTTPException(status_code=401, detail="E-posta veya şifre hatalı.")
+
+    return {
+        "id": user_id,
+        "username": username,
+        "email": email
+    }

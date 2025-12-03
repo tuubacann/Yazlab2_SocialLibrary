@@ -70,9 +70,15 @@ function ContentDetailPage() {
 
     try {
       if (userLiked) {
-        await client.delete("/likes/remove", {
-          data: { user_id: userId, content_id: contentId },
-        });
+        await client.request({
+  url: "/likes/remove",
+  method: "DELETE",
+  data: {
+    user_id: userId,
+    content_id: contentId,
+  }
+});
+
         setUserLiked(false);
         setStats((prev) =>
           prev

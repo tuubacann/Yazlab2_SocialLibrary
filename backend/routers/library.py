@@ -6,7 +6,10 @@ import sqlite3
 from datetime import datetime
 
 # DOĞRU VERİTABANI YOLU
-DB_PATH = "database/app.db"
+import os
+BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+DB_PATH = os.path.join(BASE_DIR, "database", "app.db")
+
 
 router = APIRouter(
     prefix="/library",

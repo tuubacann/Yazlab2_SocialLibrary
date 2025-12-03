@@ -2,32 +2,23 @@ from fastapi import FastAPI
 from dotenv import load_dotenv
 from fastapi.middleware.cors import CORSMiddleware
 
-# ENV yükle
 load_dotenv()
 
-# Modelleri yükle
-from backend.models import create_tables  
+# Modeller
+from backend.models import create_tables
 
-# Router importları
-from backend.routers import (
-    auth,
-    users,
-    contents,
-    feed,
-    library,
-    reviews,
-    likes,
-    search,
-)
+# Router'lar
+from backend.routers.auth import router as auth_router
+from backend.routers.users import router as users_router
+from backend.routers.contents import router as contents_router
+from backend.routers.feed import router as feed_router
+from backend.routers.library import router as library_router
+from backend.routers.reviews import router as reviews_router
+from backend.routers.likes import router as likes_router
+from backend.routers.search import router as search_router
 
-# -----------------------------------
-# FastAPI App
-# -----------------------------------
 app = FastAPI(title="Social Library API")
 
-# -----------------------------------
-# CORS Ayarları (Frontend bağlanabilsin diye)
-# -----------------------------------
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"],
@@ -36,30 +27,19 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-# -----------------------------------
-# Router'ları bağlama
-# -----------------------------------
-app.include_router(auth.router)
-app.include_router(users.router)
-app.include_router(contents.router)
-app.include_router(feed.router)
-app.include_router(library.router)
-app.include_router(reviews.router)
-app.include_router(likes.router)
-app.include_router(search.router)
+app.include_router(auth_router)
+app.include_router(users_router)
+app.include_router(contents_router)
+app.include_router(feed_router)
+app.include_router(library_router)
+app.include_router(reviews_router)
+app.include_router(likes_router)
+app.include_router(search_router)
 
-
-# -----------------------------------
-# Tabloları ilk çalıştırmada oluştur
-# -----------------------------------
 @app.on_event("startup")
 def startup_event():
     create_tables()
 
-
-# -----------------------------------
-# Root endpoint
-# -----------------------------------
 @app.get("/")
 def home():
     return {"message": "Social Library API is running!"}

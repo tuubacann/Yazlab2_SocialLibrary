@@ -1,13 +1,14 @@
-import { Routes, Route } from "react-router-dom";
+import { BrowserRouter, Routes, Route } from "react-router-dom";
 import { CssBaseline, ThemeProvider, createTheme } from "@mui/material";
-import MainLayout from "./MainLayout.jsx";
 
-// DÜZELTİLMİŞ YOLLAR:
+import MainLayout from "./MainLayout.jsx";
 import HomePage from "./HomePage.jsx";
 import SearchPage from "./SearchPage.jsx";
 import LibraryPage from "./LibraryPage.jsx";
-import ContentDetailPage from "./ContentDetailPage.jsx";
 import FeedPage from "./FeedPage.jsx";
+import ContentDetailPage from "./ContentDetailPage.jsx";
+import LoginPage from "./LoginPage.jsx";
+import AddReview from "./AddReview.jsx";
 
 const theme = createTheme({
   palette: {
@@ -28,15 +29,23 @@ function App() {
   return (
     <ThemeProvider theme={theme}>
       <CssBaseline />
-      <MainLayout>
+
+      <BrowserRouter>
         <Routes>
-          <Route path="/" element={<HomePage />} />
-          <Route path="/search" element={<SearchPage />} />
-          <Route path="/library" element={<LibraryPage />} />
-          <Route path="/feed" element={<FeedPage />} />
-          <Route path="/content/:id" element={<ContentDetailPage />} />
+          {/* LOGIN SAYFASI */}
+          <Route path="/login" element={<LoginPage />} />
+
+          {/* TÜM SAYFALAR MAINLAYOUT İÇİNDE */}
+          <Route element={<MainLayout />}>
+            <Route path="/" element={<HomePage />} />
+            <Route path="/search" element={<SearchPage />} />
+            <Route path="/library" element={<LibraryPage />} />
+            <Route path="/feed" element={<FeedPage />} />
+            <Route path="/content/:id" element={<ContentDetailPage />} />
+            <Route path="/add-review/:id" element={<AddReview />} />
+          </Route>
         </Routes>
-      </MainLayout>
+      </BrowserRouter>
     </ThemeProvider>
   );
 }

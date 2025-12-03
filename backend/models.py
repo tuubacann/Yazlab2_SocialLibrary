@@ -3,21 +3,24 @@ import os
 
 # ============================================
 # DOĞRU DATABASE PATH
-# Çalışma dizini proje kökü olduğu için:
-# backend/main.py çalıştırıldığında burayı görür.
 # ============================================
-DB_PATH = "database/app.db"
+
+# backend/models.py → BASE_DIR = Yazlab2_SocialLibrary/backend
+BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+
+# database klasörünü backend içine kur
+DB_DIR = os.path.join(BASE_DIR, "database")
+DB_PATH = os.path.join(DB_DIR, "app.db")
+
 
 def create_tables():
-    # database klasörü yoksa oluştur
-    os.makedirs("database", exist_ok=True)
+    # Doğru database klasörünü oluştur
+    os.makedirs(DB_DIR, exist_ok=True)
 
     conn = sqlite3.connect(DB_PATH)
     cur = conn.cursor()
 
-    # -----------------------------------
     # USERS
-    # -----------------------------------
     cur.execute("""
         CREATE TABLE IF NOT EXISTS users (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -29,9 +32,7 @@ def create_tables():
         );
     """)
 
-    # -----------------------------------
     # FOLLOWS
-    # -----------------------------------
     cur.execute("""
         CREATE TABLE IF NOT EXISTS follows (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -42,9 +43,7 @@ def create_tables():
         );
     """)
 
-    # -----------------------------------
     # CONTENTS
-    # -----------------------------------
     cur.execute("""
         CREATE TABLE IF NOT EXISTS contents (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -57,9 +56,7 @@ def create_tables():
         );
     """)
 
-    # -----------------------------------
     # LIBRARY
-    # -----------------------------------
     cur.execute("""
         CREATE TABLE IF NOT EXISTS library (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -71,9 +68,7 @@ def create_tables():
         );
     """)
 
-    # -----------------------------------
     # REVIEWS
-    # -----------------------------------
     cur.execute("""
         CREATE TABLE IF NOT EXISTS reviews (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -87,9 +82,7 @@ def create_tables():
         );
     """)
 
-    # -----------------------------------
     # LIKES
-    # -----------------------------------
     cur.execute("""
         CREATE TABLE IF NOT EXISTS likes (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -102,9 +95,7 @@ def create_tables():
         );
     """)
 
-    # -----------------------------------
     # ACTIVITIES
-    # -----------------------------------
     cur.execute("""
         CREATE TABLE IF NOT EXISTS activities (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
