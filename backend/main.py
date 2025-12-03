@@ -17,8 +17,24 @@ from backend.routers.reviews import router as reviews_router
 from backend.routers.likes import router as likes_router
 from backend.routers.search import router as search_router
 
+# 🔥 Content Loader (filmler + kitaplar otomatik yükler)
+from backend.services.content_loader import load_all
+
+
 app = FastAPI(title="Social Library API")
 
+# ------------------------------------------------------------
+# 🔥 DEMO DATA YÜKLEYEN ENDPOINT (MODERN KİTAPLAR + POPÜLER FİLMLER)
+# ------------------------------------------------------------
+@app.get("/load_demo_data")
+def load_demo_data():
+    load_all()  # film + kitap yükleyici
+    return {"message": "Demo içerikler yüklendi!"}
+
+
+# ------------------------------------------------------------
+# CORS
+# ------------------------------------------------------------
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"],
@@ -27,6 +43,10 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+
+# ------------------------------------------------------------
+# Router Ekleme
+# ------------------------------------------------------------
 app.include_router(auth_router)
 app.include_router(users_router)
 app.include_router(contents_router)
@@ -36,10 +56,18 @@ app.include_router(reviews_router)
 app.include_router(likes_router)
 app.include_router(search_router)
 
+
+# ------------------------------------------------------------
+# Startup
+# ------------------------------------------------------------
 @app.on_event("startup")
 def startup_event():
     create_tables()
 
+
+# ------------------------------------------------------------
+# Root
+# ------------------------------------------------------------
 @app.get("/")
 def home():
     return {"message": "Social Library API is running!"}

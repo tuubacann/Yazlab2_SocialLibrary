@@ -7,11 +7,11 @@ import {
   Container,
   Button,
   Stack,
-  TextField,
 } from "@mui/material";
 import { useState, useEffect } from "react";
 
-import { getUserId, setUserId } from "./utils/users.js";
+import { getUserId } from "./utils/users.js";
+import client from "./api/client.js";
 import ProfileModal from "./components/ProfileModal";
 
 const navItems = [
@@ -24,23 +24,24 @@ const navItems = [
 function MainLayout() {
   const location = useLocation();
 
-  // Kullanıcı ID state
-  const [userId, setUserIdState] = useState("");
+  // Kullanıcı adı state
+  const [username, setUsername] = useState("");
 
   // Profil modal state
   const [profileOpen, setProfileOpen] = useState(false);
 
+  // Kullanıcı adı yükle
   useEffect(() => {
     const savedId = getUserId();
-    if (savedId) setUserIdState(savedId);
-  }, []);
+    if (!savedId) return;
 
-  const handleSave = () => {
-    if (userId.trim() !== "") {
-      setUserId(userId);
-      alert("Kullanıcı ID kaydedildi!");
-    }
-  };
+    client
+      .get(`/users/${savedId}`)
+      .then((res) => {
+        setUsername(res.data.username);
+      })
+      .catch((err) => console.error(err));
+  }, []);
 
   return (
     <Box
@@ -62,7 +63,6 @@ function MainLayout() {
         }}
       >
         <Toolbar sx={{ justifyContent: "space-between" }}>
-          
           {/* LOGO */}
           <Typography
             variant="h6"
@@ -78,8 +78,7 @@ function MainLayout() {
           </Typography>
 
           {/* NAV BUTTONS */}
-          <Stack direction="row" spacing={1.5} alignItems="center">
-
+          <Stack direction="row" spacing={2} alignItems="center">
             {navItems.map((item) => {
               const active = location.pathname === item.to;
               return (
@@ -115,44 +114,33 @@ function MainLayout() {
             >
               Profil
             </Button>
-
           </Stack>
         </Toolbar>
       </AppBar>
 
-      {/* USER ID BAR */}
-      <Box
-        sx={{
-          px: 3,
-          py: 2,
-          backgroundColor: "rgba(15,23,42,0.75)",
-          borderBottom: "1px solid rgba(148,163,184,0.25)",
-          display: "flex",
-          alignItems: "center",
-          gap: 2,
-        }}
-      >
-        <TextField
-          label="Kullanıcı ID"
-          variant="outlined"
-          size="small"
-          value={userId}
-          onChange={(e) => setUserIdState(e.target.value)}
-          sx={{
-            width: "150px",
-            backgroundColor: "rgba(255,255,255,0.05)",
-            borderRadius: 1,
-          }}
-        />
-        <Button
-          variant="contained"
-          size="small"
-          onClick={handleSave}
-          sx={{ textTransform: "none", borderRadius: 999 }}
-        >
-          Kaydet
-        </Button>
-      </Box>
+      {/* Kullanıcı Adı Kutusu – LOGO ALTINDA */}
+{username && (
+  <Box
+    sx={{
+      mt: 2,
+      ml: 3,
+      width: "fit-content",
+      px: 3,
+      py: 1,
+      borderRadius: 2,
+      backgroundColor: "rgba(255,255,255,0.06)",
+      border: "1px solid rgba(255,255,255,0.15)",
+      color: "white",
+      fontWeight: 600,
+      fontSize: 15,
+      backdropFilter: "blur(8px)",
+      display: "inline-block",
+    }}
+  >
+    {username}
+  </Box>
+)}
+
 
       {/* ANA SAYFA BURADA YÜKLENECEK */}
       <Container maxWidth="lg" sx={{ py: 4 }}>

@@ -2,6 +2,7 @@
 from fastapi import APIRouter, HTTPException
 import sqlite3
 import os
+from backend.services.fetch_external import fetch_movies, fetch_books
 
 router = APIRouter(
     prefix="/contents",
@@ -14,6 +15,57 @@ DB_PATH = os.path.join(BASE_DIR, "database", "app.db")
 
 def get_conn():
     return sqlite3.connect(DB_PATH)
+
+@router.get("/all")
+def get_all_contents():
+    conn = get_conn()
+    cur = conn.cursor()
+
+    try:
+        cur.execute("""
+            SELECT id, title, type, description, year, cover_url 
+            FROM contents
+            ORDER BY id DESC
+        """)
+        rows = cur.fetchall()
+
+        contents = []
+        for r in rows:
+            content_id = r[0]
+
+            # Rating / yorum
+            cur.execute("SELECT rating FROM reviews WHERE content_id=?", (content_id,))
+            ratings = [x[0] for x in cur.fetchall() if x[0] is not None]
+            review_count = len(ratings)
+            avg_rating = round(sum(ratings) / review_count, 1) if review_count else 0
+
+            # Likes
+            cur.execute("SELECT COUNT(*) FROM likes WHERE content_id=?", (content_id,))
+            like_count = cur.fetchone()[0] or 0
+
+            contents.append({
+                "id": content_id,
+                "title": r[1],
+                "type": r[2],
+                "description": r[3],
+                "year": r[4],
+                "cover_url": r[5],
+                "likes": like_count,
+                "rating": avg_rating,
+                "reviews": review_count,
+            })
+
+        return contents
+
+    finally:
+        conn.close()
+
+
+@router.post("/fetch_all")
+def fetch_all_data():
+    fetch_movies()
+    fetch_books()
+    return {"message": "80 film + 80 kitap başarıyla eklendi!"}
 
 @router.post("/add")
 def add_content(data: dict):
