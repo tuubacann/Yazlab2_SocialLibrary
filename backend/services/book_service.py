@@ -4,36 +4,50 @@ from dotenv import load_dotenv
 
 load_dotenv()
 
-GOOGLE_BOOKS_API_KEY = os.getenv("GOOGLE_BOOKS_API_KEY")
+GOOGLE_API_KEY = os.getenv("GOOGLE_BOOKS_API_KEY")
 
+BASE_URL = "https://www.googleapis.com/books/v1/volumes"
+
+# ------------------------------------------------------------
+# 1) Backend'in çağırdığı fonksiyon → zorunlu isim
+# ------------------------------------------------------------
+async def search_books_from_google(query: str):
+    return await search_books(query)
+
+
+# ------------------------------------------------------------
+# 2) Asıl kitap arama fonksiyonu
+# ------------------------------------------------------------
 async def search_books(query: str):
-    url = "https://www.googleapis.com/books/v1/volumes"
+    if not query:
+        return []
 
     params = {
         "q": query,
-        "maxResults": 10
+        "maxResults": 20,
     }
 
-    if GOOGLE_BOOKS_API_KEY:
-        params["key"] = GOOGLE_BOOKS_API_KEY
+    # API key varsa ekliyoruz
+    if GOOGLE_API_KEY:
+        params["key"] = GOOGLE_API_KEY
 
     async with httpx.AsyncClient() as client:
-        response = await client.get(url, params=params)
-        data = response.json()
+        r = await client.get(BASE_URL, params=params)
+        data = r.json()
 
+        items = data.get("items", [])
         results = []
 
-        for item in data.get("items", []):
-            info = item.get("volumeInfo", {})
+        for book in items:
+            info = book.get("volumeInfo", {})
 
             results.append({
-                "id": item.get("id"),  # GOOGLE BOOKS ID EKLENDİ ✔
+                "id": book.get("id"),
                 "title": info.get("title"),
-                "authors": info.get("authors"),
-                "description": info.get("description"),
-                "page_count": info.get("pageCount"),
-                "thumbnail": info.get("imageLinks", {}).get("thumbnail"),
-                "published_date": info.get("publishedDate")
+                "authors": info.get("authors", []),
+                "description": info.get("description", ""),
+                "published_date": info.get("publishedDate"),
+                "cover_url": info.get("imageLinks", {}).get("thumbnail")
             })
 
         return results

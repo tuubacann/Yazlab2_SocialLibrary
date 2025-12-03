@@ -2,10 +2,6 @@
 import { useEffect, useState } from "react";
 import { useParams } from "react-router-dom";
 
-import AddReview from "./AddReview.jsx";
-import ReviewList from "./ReviewList.jsx";
-
-import { getUserId } from "./utils/users.js";
 import {
   Box,
   Typography,
@@ -15,186 +11,203 @@ import {
   Stack,
   Button,
 } from "@mui/material";
+import FavoriteBorderIcon from "@mui/icons-material/FavoriteBorder";
+import FavoriteIcon from "@mui/icons-material/Favorite";
 
+import AddReview from "./AddReview.jsx";
+import ReviewList from "./ReviewList.jsx";
+import { getUserId } from "./utils/users.js";
 import client from "./api/client.js";
 
 function ContentDetailPage() {
-  const { id } = useParams(); 
+  const { id } = useParams();
+  const contentId = Number(id);
+  const userId = getUserId();
+
   const [content, setContent] = useState(null);
   const [stats, setStats] = useState(null);
   const [userLiked, setUserLiked] = useState(false);
   const [loading, setLoading] = useState(false);
-
-  const userId = getUserId();
+  const [reviewRefresh, setReviewRefresh] = useState(0);
 
   const loadContent = async () => {
+    if (!contentId) return;
     setLoading(true);
     try {
-      const resContent = await client.get(`/contents/${id}`);
-      const resStats = await client.get(`/contents/stats/${id}`);
-
+      const resContent = await client.get(`/contents/${contentId}`);
       setContent(resContent.data);
+
+      const resStats = await client.get(`/contents/stats/${contentId}`);
       setStats(resStats.data);
+
+      if (userId) {
+        const resLikes = await client.get(`/likes/user/${userId}`);
+        const likedList = resLikes.data || [];
+        const liked = likedList.some(
+          (item) => item.content_id === contentId
+        );
+        setUserLiked(liked);
+      } else {
+        setUserLiked(false);
+      }
     } catch (err) {
+      console.error(err);
       alert("İçerik yüklenirken hata oluştu.");
-    }
-    setLoading(false);
-  };
-
-  const checkLiked = async () => {
-    try {
-      const res = await client.get(`/likes/user/${userId}`);
-      const likedItems = res.data.map((i) => i.content_id);
-      setUserLiked(likedItems.includes(Number(id)));
-    } catch (err) {
-      console.error("Beğeni kontrol hatası", err);
-    }
-  };
-
-  const handleLike = async () => {
-    try {
-      await client.post("/likes/add", {
-        user_id: userId,
-        content_id: id,
-      });
-      setUserLiked(true);
-      loadContent();
-    } catch (err) {
-      alert("Beğenirken hata oluştu.");
-    }
-  };
-
-  const handleUnlike = async () => {
-    try {
-      await client.delete("/likes/remove", {
-        data: {
-          user_id: userId,
-          content_id: id,
-        },
-      });
-      setUserLiked(false);
-      loadContent();
-    } catch (err) {
-      alert("Beğeni kaldırılırken hata oluştu.");
+    } finally {
+      setLoading(false);
     }
   };
 
   useEffect(() => {
     loadContent();
-    checkLiked();
   }, [id]);
 
-  if (loading || !content || !stats) {
+  const handleToggleLike = async () => {
+    if (!userId) {
+      alert("Beğenmek için önce kullanıcı ID kaydetmelisin.");
+      return;
+    }
+
+    try {
+      if (userLiked) {
+        await client.delete("/likes/remove", {
+          data: { user_id: userId, content_id: contentId },
+        });
+        setUserLiked(false);
+        setStats((prev) =>
+          prev
+            ? { ...prev, like_count: Math.max(0, prev.like_count - 1) }
+            : prev
+        );
+      } else {
+        await client.post("/likes/add", {
+          user_id: userId,
+          content_id: contentId,
+        });
+        setUserLiked(true);
+        setStats((prev) =>
+          prev ? { ...prev, like_count: prev.like_count + 1 } : prev
+        );
+      }
+    } catch (err) {
+      console.error(err);
+      alert("Beğeni işlemi sırasında hata oluştu.");
+    }
+  };
+
+  if (loading || !content) {
     return (
-      <Box sx={{ display: "flex", justifyContent: "center", mt: 5 }}>
+      <Box sx={{ display: "flex", justifyContent: "center", mt: 4 }}>
         <CircularProgress />
       </Box>
     );
   }
 
+  const isMovie = content.type === "movie";
+
   return (
     <Box>
-      <Stack direction="row" spacing={4}>
-        <img
-          src={content.cover_url}
-          alt={content.title}
-          style={{
-            width: "320px",
-            height: "450px",
-            objectFit: "cover",
-            borderRadius: "12px",
-          }}
-        />
-
-        <Box>
-          <Typography variant="h4" sx={{ fontWeight: 700 }}>
-            {content.title}
-          </Typography>
-
-          <Typography sx={{ opacity: 0.7, mt: 1, fontSize: "18px" }}>
-            {content.year}
-          </Typography>
-
-          <Chip
-            label={content.type === "movie" ? "Film" : "Kitap"}
-            color="primary"
-            sx={{ mt: 2, mb: 3 }}
+      <Stack
+        direction={{ xs: "column", md: "row" }}
+        spacing={3}
+        sx={{ mb: 4 }}
+      >
+        {content.cover_url && (
+          <Box
+            component="img"
+            src={content.cover_url}
+            alt={content.title}
+            sx={{
+              width: { xs: "100%", md: 260 },
+              borderRadius: 3,
+              objectFit: "cover",
+            }}
           />
+        )}
 
-          <Typography sx={{ mb: 3 }}>
-            {content.description || "Açıklama bulunmuyor."}
-          </Typography>
+        <Box sx={{ flex: 1 }}>
+          <Stack
+            direction="row"
+            alignItems="center"
+            justifyContent="space-between"
+            spacing={2}
+          >
+            <Box>
+              <Typography variant="h4" sx={{ fontWeight: 700, mb: 1 }}>
+                {content.title}
+              </Typography>
+              <Stack direction="row" spacing={1} alignItems="center">
+                <Chip
+                  label={isMovie ? "Film" : "Kitap"}
+                  color="primary"
+                  size="small"
+                />
+                {content.year && (
+                  <Chip
+                    label={content.year}
+                    size="small"
+                    sx={{ bgcolor: "rgba(148,163,184,0.2)" }}
+                  />
+                )}
+              </Stack>
+            </Box>
 
-          <Divider sx={{ my: 2 }} />
-
-          <Typography sx={{ fontSize: "18px", mb: 1 }}>
-            ⭐ Ortalama Rating: <b>{stats.average_rating}</b>
-          </Typography>
-
-          <Typography sx={{ fontSize: "18px", mb: 1 }}>
-            💬 Yorum Sayısı: <b>{stats.review_count}</b>
-          </Typography>
-
-          <Typography sx={{ fontSize: "18px", mb: 1 }}>
-            ❤️ Beğeni: <b>{stats.like_count}</b>
-          </Typography>
-
-          <Divider sx={{ my: 2 }} />
-
-          <Stack direction="row" spacing={2} sx={{ mt: 2 }}>
-            {!userLiked ? (
-              <Button
-                variant="contained"
-                color="primary"
-                onClick={handleLike}
-                sx={{ borderRadius: 999 }}
-              >
-                ❤️ Beğen
-              </Button>
-            ) : (
-              <Button
-                variant="contained"
-                color="error"
-                onClick={handleUnlike}
-                sx={{ borderRadius: 999 }}
-              >
-                💔 Beğeniyi Kaldır
-              </Button>
-            )}
+            <Button
+              variant="outlined"
+              startIcon={userLiked ? <FavoriteIcon /> : <FavoriteBorderIcon />}
+              onClick={handleToggleLike}
+              sx={{
+                borderColor: userLiked ? "#f97373" : "rgba(148,163,184,0.6)",
+                color: userLiked ? "#f97373" : "rgba(248,250,252,0.9)",
+              }}
+            >
+              {userLiked ? "Beğenildi" : "Beğen"}
+            </Button>
           </Stack>
 
-          <Button
-            variant="outlined"
-            color="secondary"
-            sx={{ mt: 2, borderRadius: 999, textTransform: "none" }}
-            onClick={async () => {
-              try {
-                await client.post("/library/add", {
-                  user_id: userId,
-                  content_id: id,
-                  status: content.type === "movie" ? "to_watch" : "to_read",
-                });
-                alert("Kütüphaneye eklendi!");
-              } catch (err) {
-                alert("Zaten kütüphanede olabilir.");
-                console.log(err);
-              }
-            }}
-          >
-            📚 Kütüphaneye Ekle
-          </Button>
+          {content.description && (
+            <Typography
+              sx={{
+                mt: 2,
+                color: "rgba(226,232,240,0.9)",
+                whiteSpace: "pre-line",
+              }}
+            >
+              {content.description}
+            </Typography>
+          )}
+
+          {stats && (
+            <Stack direction="row" spacing={2} sx={{ mt: 3 }}>
+              <Chip
+                label={`Beğeni: ${stats.like_count ?? 0}`}
+                sx={{ bgcolor: "rgba(56,189,248,0.15)" }}
+              />
+              <Chip
+                label={
+                  stats.review_count
+                    ? `Puan: ${stats.average_rating} (${stats.review_count} yorum)`
+                    : "Henüz puanlanmamış"
+                }
+                sx={{ bgcolor: "rgba(129,140,248,0.15)" }}
+              />
+            </Stack>
+          )}
         </Box>
       </Stack>
 
-      <Divider sx={{ my: 4 }} />
+      <Divider sx={{ my: 3 }} />
 
-      <Typography variant="h5" sx={{ fontWeight: 600 }}>
+      <Typography variant="h6" sx={{ mb: 2 }}>
         Yorumlar
       </Typography>
 
-      <AddReview contentId={id} onReviewAdded={loadContent} />
+      <AddReview
+        contentId={contentId}
+        onSuccess={() => setReviewRefresh((r) => r + 1)}
+      />
 
-      <ReviewList contentId={id} refresh={stats.review_count} />
+      <ReviewList contentId={contentId} refresh={reviewRefresh} />
     </Box>
   );
 }

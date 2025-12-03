@@ -1,3 +1,5 @@
+// src/ContentCard.jsx
+
 import { useNavigate } from "react-router-dom";
 import {
   Card,
@@ -11,25 +13,33 @@ import {
 } from "@mui/material";
 
 function ContentCard({
-  contentId,   // DB'deki gerçek içerik ID (library için)
+  contentId,
   type,
   title,
   description,
   year,
   coverUrl,
-  onSave,
+  onSave,   // opsiyonel: arama sonuçlarında kullanılıyor
+  onOpen,   // opsiyonel: arama kartına tıklayınca özel davranış
 }) {
   const navigate = useNavigate();
-  const label = type === "movie" ? "Film" : "Kitap";
+  const labelType = type === "movie" ? "Film" : "Kitap";
 
   const handleCardClick = () => {
-    if (!contentId) return;   // arama sayfasında tıklanma engeli
-    navigate(`/content/${contentId}`);
+    if (onOpen) {
+      // SearchPage'den gelen özel davranış (kaydet + detay)
+      onOpen();
+    } else if (contentId) {
+      // Kütüphane / ana sayfa gibi yerlerde direkt detay
+      navigate(`/content/${contentId}`);
+    }
   };
+
+  const clickable = Boolean(onOpen || contentId);
 
   return (
     <Card
-      onClick={handleCardClick}
+      onClick={clickable ? handleCardClick : undefined}
       sx={{
         height: "100%",
         display: "flex",
@@ -37,14 +47,14 @@ function ContentCard({
         backgroundColor: "rgba(15,23,42,0.95)",
         borderRadius: 3,
         border: "1px solid rgba(148,163,184,0.3)",
-        cursor: contentId ? "pointer" : "default",
-        transition: "0.25s",
-        "&:hover": {
-          borderColor: contentId
-            ? "rgba(99,102,241,0.7)"
-            : "rgba(148,163,184,0.3)",
-          transform: contentId ? "translateY(-4px)" : "none",
-        },
+        cursor: clickable ? "pointer" : "default",
+        transition: "0.2s",
+        "&:hover": clickable
+          ? {
+              borderColor: "rgba(99,102,241,0.7)",
+              transform: "translateY(-4px)",
+            }
+          : {},
       }}
     >
       {coverUrl && (
@@ -52,43 +62,84 @@ function ContentCard({
           component="img"
           image={coverUrl}
           alt={title}
-          sx={{
-            height: 260,
-            objectFit: "cover",
-            borderTopLeftRadius: 12,
-            borderTopRightRadius: 12,
-          }}
+          sx={{ height: 240, objectFit: "cover" }}
         />
       )}
 
       <CardContent sx={{ flexGrow: 1 }}>
-        <Stack direction="row" justifyContent="space-between" mb={1}>
-          <Typography variant="h6" sx={{ fontWeight: 600 }}>
+        <Stack
+          direction="row"
+          justifyContent="space-between"
+          alignItems="center"
+          sx={{ mb: 1 }}
+        >
+          <Typography
+            variant="h6"
+            sx={{
+              fontWeight: 700,
+              overflow: "hidden",
+              textOverflow: "ellipsis",
+              whiteSpace: "nowrap",
+            }}
+          >
             {title}
           </Typography>
-          <Chip label={label} color="primary" size="small" />
+
+          <Chip label={labelType} size="small" />
         </Stack>
 
-        <Typography sx={{ opacity: 0.7 }}>
-          {description
-            ? description.slice(0, 180) +
-              (description.length > 180 ? "..." : "")
-            : "Açıklama bulunamadı."}
-        </Typography>
+        {year && (
+          <Typography variant="body2" sx={{ opacity: 0.7, mb: 1 }}>
+            {year}
+          </Typography>
+        )}
+
+        {description && (
+          <Typography
+            variant="body2"
+            sx={{
+              opacity: 0.8,
+              display: "-webkit-box",
+              WebkitLineClamp: 3,
+              WebkitBoxOrient: "vertical",
+              overflow: "hidden",
+            }}
+          >
+            {description}
+          </Typography>
+        )}
       </CardContent>
 
-      <CardActions
-        onClick={(e) => e.stopPropagation()} // kart tıklamasını engelle
-        sx={{ p: 2 }}
-      >
-        <Button
-          size="small"
-          variant="contained"
-          onClick={onSave}
-          sx={{ textTransform: "none", borderRadius: 999 }}
-        >
-          Kütüphaneye ekle
-        </Button>
+      <CardActions sx={{ px: 2, pb: 2, gap: 1 }}>
+        {contentId && (
+          <Button
+            size="small"
+            onClick={(e) => {
+              e.stopPropagation();
+              navigate(`/content/${contentId}`);
+            }}
+          >
+            Detay
+          </Button>
+        )}
+
+        {onSave && (
+          <Button
+            size="small"
+            onClick={(e) => {
+              e.stopPropagation();
+              onSave();
+            }}
+          >
+            Kaydet
+          </Button>
+        )}
+
+        {!contentId && !onSave && (
+          <Typography variant="caption" sx={{ opacity: 0.6 }}>
+            Bu içerik sadece arama sonucu, henüz kaydedilmemiş.
+          </Typography>
+        )}
       </CardActions>
     </Card>
   );

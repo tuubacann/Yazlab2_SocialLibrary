@@ -6,11 +6,20 @@ load_dotenv()
 
 TMDB_API_KEY = os.getenv("TMDB_API_KEY")
 
-# Debug için ekliyoruz (sende şu an None geliyor!)
 print("TMDB API KEY:", TMDB_API_KEY)
 
 BASE_URL = "https://api.themoviedb.org/3/search/movie"
 
+# ------------------------------------------------------------
+# 1) Backend'in import ettiği FONKSİYON → Bunu ekliyoruz
+# ------------------------------------------------------------
+async def search_movies_from_tmdb(query: str):
+    return await search_movies(query)
+
+
+# ------------------------------------------------------------
+# 2) Asıl film arama fonksiyonun (senin bıraktığın)
+# ------------------------------------------------------------
 async def search_movies(query: str):
     if not TMDB_API_KEY:
         print("HATA: TMDB_API_KEY okunamadı!")

@@ -7,41 +7,67 @@ import {
   Chip,
   CircularProgress,
   Paper,
+  IconButton,
+  Stack,
 } from "@mui/material";
-
+import FavoriteBorderIcon from "@mui/icons-material/FavoriteBorder";
+import FavoriteIcon from "@mui/icons-material/Favorite";
 import { useNavigate } from "react-router-dom";
-import client from "./api/client.js"; 
-import { getUserId } from "./utils/users.js";  
+
+import client from "./api/client.js";
+import { getUserId } from "./utils/users.js";
 
 function LibraryPage() {
   const [items, setItems] = useState([]);
   const [loading, setLoading] = useState(false);
 
   const navigate = useNavigate();
+  const userId = getUserId();
 
   const loadLibrary = async () => {
-    const userId = getUserId();
-    console.log("KULLANICI ID:", userId);
-
     if (!userId) return;
-
     setLoading(true);
-
     try {
       const res = await client.get(`/library/${userId}`);
-      console.log("KÜTÜPHANE GELEN DATA:", res.data);
       setItems(res.data || []);
     } catch (err) {
       console.error(err);
       alert("Kütüphane yüklenirken hata oluştu.");
+    } finally {
+      setLoading(false);
     }
-
-    setLoading(false);
   };
 
   useEffect(() => {
     loadLibrary();
   }, []);
+
+  const toggleLikeOnCard = async (e, contentId, isLiked) => {
+    e.stopPropagation();
+    if (!userId) return;
+
+    try {
+      if (isLiked) {
+        await client.delete("/likes/remove", {
+          data: { user_id: userId, content_id: contentId },
+        });
+      } else {
+        await client.post("/likes/add", {
+          user_id: userId,
+          content_id: contentId,
+        });
+      }
+
+      setItems((prev) =>
+        prev.map((it) =>
+          it.content_id === contentId ? { ...it, is_liked: !isLiked } : it
+        )
+      );
+    } catch (err) {
+      console.error(err);
+      alert("Beğeni işlemi sırasında hata oluştu.");
+    }
+  };
 
   const statusColors = {
     watched: "primary",
@@ -49,6 +75,14 @@ function LibraryPage() {
     read: "success",
     to_read: "warning",
   };
+
+  if (!userId) {
+    return (
+      <Typography sx={{ mt: 2 }}>
+        Önce üst menüden kullanıcı ID girip kaydetmelisin.
+      </Typography>
+    );
+  }
 
   return (
     <Box>
@@ -70,7 +104,7 @@ function LibraryPage() {
 
       <Grid container spacing={3} sx={{ mt: 1 }}>
         {items.map((item) => (
-          <Grid item xs={12} sm={6} md={4} key={item.content_id}>
+          <Grid item xs={12} sm={6} md={4} key={item.library_id}>
             <Paper
               elevation={0}
               onClick={() => navigate(`/content/${item.content_id}`)}
@@ -101,16 +135,35 @@ function LibraryPage() {
                 />
               )}
 
-              <Typography
-                variant="h6"
-                sx={{
-                  fontWeight: 700,
-                  mb: 1,
-                  color: "white",
-                }}
+              <Stack
+                direction="row"
+                alignItems="center"
+                justifyContent="space-between"
+                sx={{ mb: 1 }}
               >
-                {item.title}
-              </Typography>
+                <Typography
+                  variant="h6"
+                  sx={{
+                    fontWeight: 700,
+                    color: "white",
+                    pr: 1,
+                    overflow: "hidden",
+                    textOverflow: "ellipsis",
+                    whiteSpace: "nowrap",
+                  }}
+                >
+                  {item.title}
+                </Typography>
+
+                <IconButton
+                  onClick={(e) =>
+                    toggleLikeOnCard(e, item.content_id, !!item.is_liked)
+                  }
+                  sx={{ color: item.is_liked ? "#f97373" : "#94a3b8" }}
+                >
+                  {item.is_liked ? <FavoriteIcon /> : <FavoriteBorderIcon />}
+                </IconButton>
+              </Stack>
 
               <Chip
                 label={item.status}

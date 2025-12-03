@@ -1,12 +1,21 @@
-from fastapi import APIRouter
+# backend/routers/feed.py
+
+from fastapi import APIRouter, HTTPException
 import sqlite3
+from datetime import datetime
+
+# PROJEDE KULLANDIĞIN DOĞRU YOL
+DB_PATH = "database/app.db"
 
 router = APIRouter(
     prefix="/feed",
-    tags=["Feed"]
+    tags=["Feed"],
 )
 
-DB_PATH = "database/app.db"
+
+def get_conn():
+    """Database bağlantısı açar."""
+    return sqlite3.connect(DB_PATH, check_same_thread=False)
 
 
 @router.get("/ping")
@@ -14,124 +23,50 @@ def feed_ping():
     return {"message": "feed router is working"}
 
 
-# ----------------------------
-# Global Feed (Herkesin aktiviteleri)
-# ----------------------------
+# ---------------------------------------------------
+# GLOBAL FEED — herkesin aktiviteleri
+# ---------------------------------------------------
 @router.get("/global")
 def global_feed(limit: int = 50):
-    conn = sqlite3.connect(DB_PATH)
-    cur = conn.cursor()
+    try:
+        conn = get_conn()
+        cur = conn.cursor()
 
-    cur.execute("""
-        SELECT activities.id,
-               activities.user_id,
-               users.username,
-               activities.content_id,
-               contents.title,
-               activities.action,
-               activities.created_at
-        FROM activities
-        LEFT JOIN users ON users.id = activities.user_id
-        LEFT JOIN contents ON contents.id = activities.content_id
-        ORDER BY activities.created_at DESC
-        LIMIT ?
-    """, (limit,))
+        cur.execute(
+            """
+            SELECT a.id,
+                   a.user_id,
+                   u.username,
+                   a.content_id,
+                   c.title,
+                   a.action,
+                   a.created_at
+            FROM activities a
+            LEFT JOIN users u ON u.id = a.user_id
+            LEFT JOIN contents c ON c.id = a.content_id
+            ORDER BY a.created_at DESC
+            LIMIT ?
+            """,
+            (limit,),
+        )
 
-    rows = cur.fetchall()
-    conn.close()
+        rows = cur.fetchall()
 
-    return [
-        {
-            "activity_id": r[0],
-            "user_id": r[1],
-            "username": r[2],
-            "content_id": r[3],
-            "content_title": r[4],
-            "action": r[5],
-            "created_at": r[6]
-        }
-        for r in rows
-    ]
+        return [
+            {
+                "activity_id": r[0],
+                "user_id": r[1],
+                "username": r[2],
+                "content_id": r[3],
+                "content_title": r[4],
+                "action": r[5],
+                "created_at": r[6],
+            }
+            for r in rows
+        ]
 
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
 
-# ----------------------------
-# Belirli kullanıcının aktiviteleri
-# ----------------------------
-@router.get("/user/{user_id}")
-def user_feed(user_id: int, limit: int = 50):
-    conn = sqlite3.connect(DB_PATH)
-    cur = conn.cursor()
-
-    cur.execute("""
-        SELECT activities.id,
-               activities.user_id,
-               users.username,
-               activities.content_id,
-               contents.title,
-               activities.action,
-               activities.created_at
-        FROM activities
-        LEFT JOIN users ON users.id = activities.user_id
-        LEFT JOIN contents ON contents.id = activities.content_id
-        WHERE activities.user_id=?
-        ORDER BY activities.created_at DESC
-        LIMIT ?
-    """, (user_id, limit))
-
-    rows = cur.fetchall()
-    conn.close()
-
-    return [
-        {
-            "activity_id": r[0],
-            "user_id": r[1],
-            "username": r[2],
-            "content_id": r[3],
-            "content_title": r[4],
-            "action": r[5],
-            "created_at": r[6]
-        }
-        for r in rows
-    ]
-
-
-# ----------------------------
-# Takip ettiklerinin aktiviteleri
-# ----------------------------
-@router.get("/following/{user_id}")
-def following_feed(user_id: int, limit: int = 50):
-    conn = sqlite3.connect(DB_PATH)
-    cur = conn.cursor()
-
-    cur.execute("""
-        SELECT activities.id,
-               activities.user_id,
-               u.username,
-               activities.content_id,
-               c.title,
-               activities.action,
-               activities.created_at
-        FROM activities
-        JOIN follows ON activities.user_id = follows.following_id
-        JOIN users AS u ON u.id = activities.user_id
-        LEFT JOIN contents AS c ON c.id = activities.content_id
-        WHERE follows.follower_id=?
-        ORDER BY activities.created_at DESC
-        LIMIT ?
-    """, (user_id, limit))
-
-    rows = cur.fetchall()
-    conn.close()
-
-    return [
-        {
-            "activity_id": r[0],
-            "user_id": r[1],
-            "username": r[2],
-            "content_id": r[3],
-            "content_title": r[4],
-            "action": r[5],
-            "created_at": r[6]
-        }
-        for r in rows
-    ]
+    finally:
+        conn.close()

@@ -1,12 +1,12 @@
 from fastapi import FastAPI
 from dotenv import load_dotenv
 from fastapi.middleware.cors import CORSMiddleware
-from backend.routers import library
+
 # ENV yükle
 load_dotenv()
 
 # Modelleri yükle
-from backend.models import create_tables
+from backend.models import create_tables  
 
 # Router importları
 from backend.routers import (
@@ -17,7 +17,7 @@ from backend.routers import (
     library,
     reviews,
     likes,
-    search
+    search,
 )
 
 # -----------------------------------
@@ -30,7 +30,7 @@ app = FastAPI(title="Social Library API")
 # -----------------------------------
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],      # Tüm domainlere izin
+    allow_origins=["*"],
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
@@ -48,12 +48,14 @@ app.include_router(reviews.router)
 app.include_router(likes.router)
 app.include_router(search.router)
 
+
 # -----------------------------------
 # Tabloları ilk çalıştırmada oluştur
 # -----------------------------------
 @app.on_event("startup")
 def startup_event():
     create_tables()
+
 
 # -----------------------------------
 # Root endpoint

@@ -1,4 +1,4 @@
-// src/components/ReviewList.jsx
+// src/ReviewList.jsx
 import { useEffect, useState } from "react";
 import {
   Box,
@@ -14,19 +14,20 @@ function ReviewList({ contentId, refresh }) {
   const [reviews, setReviews] = useState([]);
 
   const loadReviews = async () => {
+    if (!contentId) return;
     try {
       const res = await client.get(`/reviews/content/${contentId}`);
-      setReviews(res.data);
+      setReviews(res.data || []);
     } catch (err) {
-      console.error("Yorum yükleme hatası", err);
+      console.error(err);
     }
   };
 
   useEffect(() => {
     loadReviews();
-  }, [contentId, refresh]); // refresh = yeni yorum geldiğinde tetiklenir
+  }, [contentId, refresh]);
 
-  if (reviews.length === 0) {
+  if (!reviews.length) {
     return (
       <Typography sx={{ opacity: 0.6, mt: 2 }}>
         Bu içerik için henüz yorum yok.
@@ -39,36 +40,40 @@ function ReviewList({ contentId, refresh }) {
       {reviews.map((r) => (
         <Paper
           key={r.review_id}
+          variant="outlined"
           sx={{
             p: 2,
-            backgroundColor: "rgba(15,23,42,0.8)",
-            borderRadius: 3,
-            border: "1px solid rgba(148,163,184,0.25)",
+            borderRadius: 2,
+            borderColor: "rgba(148,163,184,0.4)",
+            backgroundColor: "rgba(15,23,42,0.9)",
           }}
-          elevation={0}
         >
-          <Stack direction="row" justifyContent="space-between">
+          <Stack
+            direction="row"
+            justifyContent="space-between"
+            alignItems="center"
+          >
             <Typography sx={{ fontWeight: 600 }}>{r.username}</Typography>
-
-            {r.rating !== null && (
-              <Chip
-                label={`⭐ ${r.rating}`}
-                color="primary"
-                size="small"
-                sx={{ fontWeight: 600 }}
-              />
-            )}
+            <Stack direction="row" spacing={1} alignItems="center">
+              {r.rating !== null && r.rating !== undefined && (
+                <Chip
+                  label={`Puan: ${r.rating}`}
+                  size="small"
+                  sx={{ bgcolor: "rgba(250,204,21,0.12)" }}
+                />
+              )}
+              {r.created_at && (
+                <Typography variant="caption" sx={{ opacity: 0.6 }}>
+                  {new Date(r.created_at).toLocaleString("tr-TR")}
+                </Typography>
+              )}
+            </Stack>
           </Stack>
 
-          <Typography sx={{ mt: 1 }}>{r.comment}</Typography>
+          <Divider sx={{ my: 1 }} />
 
-          <Divider sx={{ my: 1.5, opacity: 0.2 }} />
-
-          <Typography
-            variant="caption"
-            sx={{ opacity: 0.6 }}
-          >
-            {new Date(r.created_at).toLocaleString("tr-TR")}
+          <Typography sx={{ whiteSpace: "pre-line" }}>
+            {r.comment}
           </Typography>
         </Paper>
       ))}

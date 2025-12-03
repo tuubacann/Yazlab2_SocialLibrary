@@ -1,8 +1,17 @@
 import sqlite3
+import os
 
+# ============================================
+# DOĞRU DATABASE PATH
+# Çalışma dizini proje kökü olduğu için:
+# backend/main.py çalıştırıldığında burayı görür.
+# ============================================
 DB_PATH = "database/app.db"
 
 def create_tables():
+    # database klasörü yoksa oluştur
+    os.makedirs("database", exist_ok=True)
+
     conn = sqlite3.connect(DB_PATH)
     cur = conn.cursor()
 
@@ -34,7 +43,7 @@ def create_tables():
     """)
 
     # -----------------------------------
-    # CONTENTS (Movies / Books)
+    # CONTENTS
     # -----------------------------------
     cur.execute("""
         CREATE TABLE IF NOT EXISTS contents (
@@ -94,7 +103,7 @@ def create_tables():
     """)
 
     # -----------------------------------
-    # ACTIVITIES (Feed sistemi için)
+    # ACTIVITIES
     # -----------------------------------
     cur.execute("""
         CREATE TABLE IF NOT EXISTS activities (

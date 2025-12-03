@@ -1,5 +1,7 @@
-// src/pages/SearchPage.jsx
+// src/SearchPage.jsx
+
 import { useState } from "react";
+import { useNavigate } from "react-router-dom";
 import {
   Box,
   Tabs,
@@ -14,7 +16,7 @@ import {
 } from "@mui/material";
 
 import client from "./api/client.js";
-import ContentCard from "./ContentCard";
+import ContentCard from "./ContentCard.jsx";
 import { getUserId } from "./utils/users.js";
 
 function SearchPage() {
@@ -24,49 +26,56 @@ function SearchPage() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
 
+  const navigate = useNavigate();
+
+  // -----------------------------
+  // 🔍 Arama
+  // -----------------------------
   const handleSearch = async () => {
     if (!query.trim()) {
       setError("Lütfen bir arama terimi gir.");
       return;
     }
 
-    setError("");
     setLoading(true);
+    setError("");
     setResults([]);
 
     try {
-      const endpoint =
-        tab === "movie" ? "/contents/search_movie" : "/contents/search_book";
+      const endpoint = tab === "movie" ? "/search/movies" : "/search/books";
 
       const res = await client.get(endpoint, {
         params: { query },
       });
 
-      setResults(res.data.results);
+      setResults(res.data || []);
     } catch (err) {
       console.error(err);
       setError("Arama sırasında bir hata oluştu.");
-    } finally {
-      setLoading(false);
     }
+
+    setLoading(false);
   };
 
+  // -----------------------------
+  // 💾 İçeriği kaydet + kütüphaneye ekle
+  // -----------------------------
   const handleSave = async (item) => {
     try {
       const payload = {
         external_id: String(item.id),
         type: tab,
         title: item.title,
-        description: item.overview || item.description || null,
-        year: item.year || null,
-        cover_url: item.cover || null,
+        description: item.overview || item.description || "",
+        year: item.release_date ? item.release_date.split("-")[0] : null,
+        cover_url: item.poster || null,
       };
 
-      // 1) İçeriği kaydet
-      const res1 = await client.post("/contents/save", payload);
-      const contentId = res1.data.content_id;
+      // 1) İçerik veritabanına kaydedilir
+      const res1 = await client.post("/contents/add", payload);
+      const contentId = res1.data.id;
 
-      // 2) Kütüphaneye ekle
+      // 2) Kütüphaneye eklenir
       const userId = getUserId();
 
       await client.post("/library/add", {
@@ -78,7 +87,33 @@ function SearchPage() {
       alert("Kütüphaneye eklendi!");
     } catch (err) {
       console.error(err);
-      alert("Kaydedilirken bir hata oluştu.");
+      alert("İçerik kaydedilirken hata oluştu.");
+    }
+  };
+
+  // -----------------------------
+  // 📄 Arama kartına tıklayınca → kaydet + detay aç
+  // -----------------------------
+  const handleOpenDetail = async (item) => {
+    try {
+      const payload = {
+        external_id: String(item.id),
+        type: tab,
+        title: item.title,
+        description: item.overview || item.description || "",
+        year: item.release_date ? item.release_date.split("-")[0] : null,
+        cover_url: item.poster || null,
+      };
+
+      // İçerik DB'ye kaydedilir (varsa aynı external_id için eski kayıt döner)
+      const res1 = await client.post("/contents/add", payload);
+      const contentId = res1.data.id;
+
+      // Detay sayfasına git
+      navigate(`/content/${contentId}`);
+    } catch (err) {
+      console.error(err);
+      alert("Detay sayfası açılırken hata oluştu.");
     }
   };
 
@@ -88,47 +123,49 @@ function SearchPage() {
         İçerik Ara
       </Typography>
 
-      <Box sx={{ mb: 3, p: 2.5 }}>
-        <Tabs value={tab} onChange={(_, v) => setTab(v)}>
-          <Tab value="movie" label="Film Ara" />
-          <Tab value="book" label="Kitap Ara" />
-        </Tabs>
+      <Tabs value={tab} onChange={(_, v) => setTab(v)}>
+        <Tab value="movie" label="Film Ara" />
+        <Tab value="book" label="Kitap Ara" />
+      </Tabs>
 
-        <Stack direction="row" spacing={2} sx={{ mt: 2 }}>
-          <TextField
-            fullWidth
-            size="small"
-            placeholder="Aramak istediğiniz şeyi yazın..."
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-          />
-          <Button variant="contained" onClick={handleSearch}>
-            Ara
-          </Button>
-        </Stack>
+      <Stack direction="row" spacing={2} sx={{ mt: 2 }}>
+        <TextField
+          fullWidth
+          placeholder="Aramak istediğiniz şeyi yazın..."
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          onKeyDown={(e) => e.key === "Enter" && handleSearch()}
+        />
+        <Button variant="contained" onClick={handleSearch}>
+          Ara
+        </Button>
+      </Stack>
 
-        {error && <Alert severity="error">{error}</Alert>}
-      </Box>
-
-      {loading && <CircularProgress />}
-
-      {!loading && (
-        <Grid container spacing={3}>
-          {results.map((item, index) => (
-            <Grid item xs={12} sm={6} md={4} key={index}>
-              <ContentCard
-                contentId={null}   // ❗ Arama ekranında tıklama kapalı
-                type={tab}
-                title={item.title}
-                description={item.overview || item.description}
-                year={item.year}
-                coverUrl={item.cover}
-                onSave={() => handleSave(item)}
-              />
-            </Grid>
-          ))}
-        </Grid>
+      {error && (
+        <Alert sx={{ mt: 2 }} severity="error">
+          {error}
+        </Alert>
       )}
+      {loading && <CircularProgress sx={{ mt: 2 }} />}
+
+      <Grid container spacing={3} sx={{ mt: 2 }}>
+        {results.map((item) => (
+          <Grid item xs={12} sm={6} md={4} key={item.id}>
+            <ContentCard
+              contentId={null} // henüz veritabanı ID'si yok
+              type={tab}
+              title={item.title}
+              description={item.overview || item.description}
+              year={
+                item.release_date ? item.release_date.split("-")[0] : null
+              }
+              coverUrl={item.poster}
+              onSave={() => handleSave(item)}
+              onOpen={() => handleOpenDetail(item)}
+            />
+          </Grid>
+        ))}
+      </Grid>
     </Box>
   );
 }
