@@ -1,17 +1,21 @@
+# backend/routers/likes.py
+
 from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel
 import sqlite3
 import os
-from datetime import datetime
+from datetime import datetime, timezone, timedelta
 
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DB_PATH = os.path.join(BASE_DIR, "database", "app.db")
 
 router = APIRouter(prefix="/likes", tags=["Likes"])
 
+
 class LikeModel(BaseModel):
     user_id: int
     content_id: int
+
 
 def get_conn():
     return sqlite3.connect(DB_PATH, check_same_thread=False)
@@ -22,16 +26,25 @@ def log(msg):
 
 
 # ----------------------------------------------------
+# TÜRKİYE SAATİ HELPER
+# ----------------------------------------------------
+def now_tr() -> str:
+    """Türkiye saatine göre ISO datetime döner."""
+    return datetime.now(timezone(timedelta(hours=3))).isoformat()
+
+
+# ----------------------------------------------------
 # BEĞENİ EKLE
 # ----------------------------------------------------
 @router.post("/add")
 def add_like(data: LikeModel, request: Request):
-    log(f"ADD LIKE ISTEGI GELDI → user_id={data.user_id}, content_id={data.content_id}")
+    log(f"ADD LIKE → user_id={data.user_id}, content_id={data.content_id}")
     log(f"PATH: {request.url.path}")
 
     conn = get_conn()
     cur = conn.cursor()
-    now = datetime.utcnow().isoformat()
+
+    now = now_tr()  # 🔹 BURADA TANIMLADIK
 
     # Kullanıcı var mı?
     cur.execute("SELECT id FROM users WHERE id=?", (data.user_id,))
@@ -48,7 +61,7 @@ def add_like(data: LikeModel, request: Request):
     # Zaten beğenmiş mi?
     cur.execute(
         "SELECT id FROM likes WHERE user_id=? AND content_id=?",
-        (data.user_id, data.content_id)
+        (data.user_id, data.content_id),
     )
     if cur.fetchone():
         log("ℹ️ Kullanıcı zaten beğenmiş")
@@ -59,13 +72,13 @@ def add_like(data: LikeModel, request: Request):
     # BEĞENİ EKLEME
     cur.execute(
         "INSERT INTO likes (user_id, content_id, created_at) VALUES (?, ?, ?)",
-        (data.user_id, data.content_id, now)
+        (data.user_id, data.content_id, now),
     )
 
     # FEED İÇİN ACTIVITY EKLEME
     cur.execute(
         "INSERT INTO activities (user_id, content_id, action, created_at) VALUES (?, ?, ?, ?)",
-        (data.user_id, data.content_id, "like_add", now)
+        (data.user_id, data.content_id, "like_add", now),
     )
 
     conn.commit()
@@ -80,19 +93,20 @@ def add_like(data: LikeModel, request: Request):
 # ----------------------------------------------------
 @router.delete("/remove")
 def remove_like(data: LikeModel, request: Request):
-    log(f"REMOVE LIKE ISTEGI → user_id={data.user_id}, content_id={data.content_id}")
+    log(f"REMOVE LIKE → user_id={data.user_id}, content_id={data.content_id}")
     log(f"PATH: {request.url.path}")
 
     conn = get_conn()
     cur = conn.cursor()
-    now = datetime.utcnow().isoformat()
+
+    now = now_tr()  # 🔹 BURADA DA TANIMLADIK
 
     # BEĞENİ SİLME
     cur.execute(
         "DELETE FROM likes WHERE user_id=? AND content_id=?",
         (data.user_id, data.content_id),
     )
-    
+
     if cur.rowcount == 0:
         log("❌ Beğeni bulunamadı")
         raise HTTPException(404, "Beğeni bulunamadı")
@@ -100,7 +114,7 @@ def remove_like(data: LikeModel, request: Request):
     # FEED’E ACTIVITY EKLE
     cur.execute(
         "INSERT INTO activities (user_id, content_id, action, created_at) VALUES (?, ?, ?, ?)",
-        (data.user_id, data.content_id, "like_remove", now)
+        (data.user_id, data.content_id, "like_remove", now),
     )
 
     conn.commit()
@@ -115,7 +129,7 @@ def remove_like(data: LikeModel, request: Request):
 # ----------------------------------------------------
 @router.get("/count/{content_id}")
 def like_count(content_id: int):
-    log(f"COUNT ISTEGI → content_id={content_id}")
+    log(f"COUNT → content_id={content_id}")
 
     conn = get_conn()
     cur = conn.cursor()
@@ -125,7 +139,6 @@ def like_count(content_id: int):
 
     conn.close()
     log(f"📊 Beğeni sayısı: {count}")
-
     return {"content_id": content_id, "like_count": count}
 
 
@@ -134,16 +147,15 @@ def like_count(content_id: int):
 # ----------------------------------------------------
 @router.get("/user/{user_id}")
 def liked_contents(user_id: int):
-    log(f"USER LIKE LISTESI ISTEGI → user_id={user_id}")
+    log(f"USER LIKE LIST → user_id={user_id}")
 
     conn = get_conn()
     cur = conn.cursor()
 
-    cur.execute("""SELECT content_id FROM likes WHERE user_id=?""", (user_id,))
+    cur.execute("SELECT content_id FROM likes WHERE user_id=?", (user_id,))
     rows = cur.fetchall()
 
     conn.close()
-
     log(f"📦 Kullanıcının beğendiği içerikler: {rows}")
 
     return [{"content_id": r[0]} for r in rows]

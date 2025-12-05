@@ -3,41 +3,54 @@
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel
 import sqlite3
-from datetime import datetime
-
-# DOĞRU VERİTABANI YOLU
 import os
+from datetime import datetime, timedelta, timezone
+
+# -------------------------------------------------------
+# VERİTABANI YOLU
+# -------------------------------------------------------
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DB_PATH = os.path.join(BASE_DIR, "database", "app.db")
-
 
 router = APIRouter(
     prefix="/library",
     tags=["Library"],
 )
 
+# -------------------------------------------------------
+# MODELLER
+# -------------------------------------------------------
 class LibraryAdd(BaseModel):
     user_id: int
     content_id: int
-    status: str  # watched, to_watch, read, to_read
+    status: str      # watched, to_watch, read, to_read
 
 class StatusUpdate(BaseModel):
     status: str
 
-
-def get_conn():
-    """SQLite bağlantısı açar (thread-safe)."""
-    return sqlite3.connect(DB_PATH, check_same_thread=False)
-
+class LibraryRemove(BaseModel):
+    user_id: int
+    content_id: int
 
 # -------------------------------------------------------
-# 1) KÜTÜPHANEYE EKLE
+# DB BAĞLANTISI
+# -------------------------------------------------------
+def get_conn():
+    return sqlite3.connect(DB_PATH, check_same_thread=False)
+
+# -------------------------------------------------------
+# TÜRKİYE SAATİ
+# -------------------------------------------------------
+def now_tr():
+    return datetime.now(timezone(timedelta(hours=3))).isoformat()
+
+# -------------------------------------------------------
+# 1) KÜTÜPHANEYE EKLE / GÜNCELLE
 # -------------------------------------------------------
 @router.post("/add")
 def add_to_library(data: LibraryAdd):
     conn = get_conn()
     cur = conn.cursor()
-    now = datetime.utcnow().isoformat()
 
     try:
         # İçerik var mı?
@@ -53,27 +66,27 @@ def add_to_library(data: LibraryAdd):
         row = cur.fetchone()
 
         if row:
-            # Varsa güncelle
+            # Güncelle
             cur.execute(
                 "UPDATE library SET status=? WHERE id=?",
                 (data.status, row[0]),
             )
             action = "library_update"
         else:
-            # Yoksa ekle
+            # Yeni ekle
             cur.execute(
                 "INSERT INTO library (user_id, content_id, status) VALUES (?, ?, ?)",
                 (data.user_id, data.content_id, data.status),
             )
             action = "library_add"
 
-        # Activity kaydı
+        # Aktivite ekle
         cur.execute(
             """
             INSERT INTO activities (user_id, content_id, action, created_at)
             VALUES (?, ?, ?, ?)
             """,
-            (data.user_id, data.content_id, action, now),
+            (data.user_id, data.content_id, action, now_tr()),
         )
 
         conn.commit()
@@ -81,7 +94,6 @@ def add_to_library(data: LibraryAdd):
 
     finally:
         conn.close()
-
 
 # -------------------------------------------------------
 # 2) DURUM GÜNCELLE
@@ -100,23 +112,55 @@ def update_status(user_id: int, content_id: int, data: StatusUpdate):
         if cur.rowcount == 0:
             raise HTTPException(404, "Kayıt bulunamadı.")
 
+        # Aktivite ekle
         cur.execute(
             """
             INSERT INTO activities (user_id, content_id, action, created_at)
             VALUES (?, ?, ?, ?)
             """,
-            (user_id, content_id, "library_update", datetime.utcnow().isoformat()),
+            (user_id, content_id, "library_update", now_tr()),
         )
 
         conn.commit()
-        return {"message": 'Durum güncellendi.'}
+        return {"message": "Durum güncellendi."}
 
     finally:
         conn.close()
 
+# -------------------------------------------------------
+# 3) KÜTÜPHANEDEN KALDIR
+# -------------------------------------------------------
+@router.delete("/remove")
+def remove_from_library(data: LibraryRemove):
+    conn = get_conn()
+    cur = conn.cursor()
+
+    try:
+        cur.execute(
+            "DELETE FROM library WHERE user_id=? AND content_id=?",
+            (data.user_id, data.content_id),
+        )
+
+        if cur.rowcount == 0:
+            raise HTTPException(404, "Kayıt bulunamadı.")
+
+        # Aktivite ekle
+        cur.execute(
+            """
+            INSERT INTO activities (user_id, content_id, action, created_at)
+            VALUES (?, ?, ?, ?)
+            """,
+            (data.user_id, data.content_id, "library_remove", now_tr()),
+        )
+
+        conn.commit()
+        return {"message": "Kayıt kütüphaneden silindi."}
+
+    finally:
+        conn.close()
 
 # -------------------------------------------------------
-# 3) KULLANICININ KÜTÜPHANESİ
+# 4) KULLANICININ KÜTÜPHANESİ
 # -------------------------------------------------------
 @router.get("/{user_id}")
 def get_library(user_id: int):

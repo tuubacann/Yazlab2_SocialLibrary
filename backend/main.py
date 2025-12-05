@@ -16,6 +16,9 @@ from backend.routers.library import router as library_router
 from backend.routers.reviews import router as reviews_router
 from backend.routers.likes import router as likes_router
 from backend.routers.search import router as search_router
+from backend.routers.activity_likes import router as activity_likes_router
+from backend.routers.activity_comments import router as activity_comments_router
+from backend.routers.activity_comment_likes import router as activity_comment_likes_router
 
 # 🔥 Content Loader (filmler + kitaplar otomatik yükler)
 from backend.services.content_loader import load_all
@@ -55,6 +58,9 @@ app.include_router(library_router)
 app.include_router(reviews_router)
 app.include_router(likes_router)
 app.include_router(search_router)
+app.include_router(activity_likes_router)
+app.include_router(activity_comments_router)
+app.include_router(activity_comment_likes_router)
 
 
 # ------------------------------------------------------------
@@ -63,7 +69,7 @@ app.include_router(search_router)
 @app.on_event("startup")
 def startup_event():
     create_tables()
-
+    import backend.database.init_extra_tables
 
 # ------------------------------------------------------------
 # Root

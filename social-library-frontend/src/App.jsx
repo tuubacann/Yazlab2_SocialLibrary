@@ -9,6 +9,7 @@ import FeedPage from "./FeedPage.jsx";
 import ContentDetailPage from "./ContentDetailPage.jsx";
 import LoginPage from "./LoginPage.jsx";
 import AddReview from "./AddReview.jsx";
+import ProfilePage from "./ProfilePage.jsx";
 
 const theme = createTheme({
   palette: {
@@ -43,6 +44,7 @@ function App() {
             <Route path="/feed" element={<FeedPage />} />
             <Route path="/content/:id" element={<ContentDetailPage />} />
             <Route path="/add-review/:id" element={<AddReview />} />
+            <Route path="/profile" element={<ProfilePage />} />
           </Route>
         </Routes>
       </BrowserRouter>

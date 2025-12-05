@@ -10,16 +10,16 @@ import {
   CircularProgress,
 } from "@mui/material";
 
-import ActivityCard from "./ActivityCard.jsx";
+import FeedCard from "./components/FeedCard.jsx";
 import client from "./api/client.js";
 import { getUserId } from "./utils/users.js";
 
-function FeedPage() {
+export default function FeedPage() {
   const [tab, setTab] = useState("global");
   const [activities, setActivities] = useState([]);
   const [loading, setLoading] = useState(false);
 
-  const userId = getUserId(); // giriş yapan kullanıcı ID'si
+  const userId = getUserId();
 
   const loadFeed = async () => {
     setLoading(true);
@@ -34,8 +34,7 @@ function FeedPage() {
       }
 
       const res = await client.get(endpoint);
-      console.log("FEED GELEN VERİ:", res.data);
-      setActivities(res.data);
+      setActivities(res.data || []);
     } catch (err) {
       console.error("FEED HATASI:", err);
       alert("Aktivite yüklenemedi.");
@@ -46,11 +45,11 @@ function FeedPage() {
 
   useEffect(() => {
     loadFeed();
-  }, [tab]); // sekme değişince feed değişsin
+  }, [tab]);
 
   return (
-    <Box>
-      <Typography variant="h4" sx={{ fontWeight: 700, mb: 2 }}>
+    <Box sx={{ p: 2 }}>
+      <Typography variant="h4" sx={{ fontWeight: 700, mb: 3 }}>
         Aktivite Akışı
       </Typography>
 
@@ -59,7 +58,10 @@ function FeedPage() {
         onChange={(_, v) => setTab(v)}
         textColor="primary"
         indicatorColor="primary"
-        sx={{ mb: 3 }}
+        sx={{
+          mb: 4,
+          "& .MuiTab-root": { fontSize: 16, fontWeight: 600 },
+        }}
       >
         <Tab value="global" label="🌍 Global" />
         <Tab value="following" label="👥 Takip Ettiklerim" />
@@ -67,20 +69,24 @@ function FeedPage() {
       </Tabs>
 
       {loading ? (
-        <CircularProgress />
+        <Box sx={{ display: "flex", justifyContent: "center", mt: 5 }}>
+          <CircularProgress />
+        </Box>
       ) : activities.length === 0 ? (
         <Typography sx={{ opacity: 0.6, mt: 2 }}>
           Henüz gösterilecek aktivite yok.
         </Typography>
       ) : (
-        <Stack spacing={2}>
-          {activities.map((a) => (
-            <ActivityCard key={a.activity_id} activity={a} />
+        <Stack spacing={3}>
+          {activities.map((act) => (
+            <FeedCard
+              key={act.activity_id}
+              activity={act}
+              onRefresh={loadFeed}
+            />
           ))}
         </Stack>
       )}
     </Box>
   );
 }
-
-export default FeedPage;

@@ -2,7 +2,8 @@ from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel
 import sqlite3
 import os
-from datetime import datetime
+from datetime import datetime, timezone, timedelta
+
 
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DB_PATH = os.path.join(BASE_DIR, "database", "app.db")
@@ -18,6 +19,8 @@ class ReviewModel(BaseModel):
 def get_conn():
     return sqlite3.connect(DB_PATH, check_same_thread=False)
 
+def now_tr():
+    return datetime.now(timezone(timedelta(hours=3))).isoformat()
 
 # ----------------------------------------------------
 # YORUM EKLE
@@ -26,7 +29,7 @@ def get_conn():
 def add_review(data: ReviewModel):
     conn = get_conn()
     cur = conn.cursor()
-    now = datetime.utcnow().isoformat()
+    
 
     # Rating kontrolü
     if data.rating is not None and (data.rating < 1 or data.rating > 10):

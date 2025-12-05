@@ -1,7 +1,8 @@
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel
 import sqlite3
-from datetime import datetime
+from datetime import datetime, timezone, timedelta
+
 
 # DOĞRU DB PATH
 from backend.models import DB_PATH
@@ -25,6 +26,8 @@ class FollowModel(BaseModel):
     my_id: int
     target_id: int
 
+def now_tr():
+    return datetime.now(timezone(timedelta(hours=3))).isoformat()
 
 @router.post("/create")
 def create_user(data: UserCreate):
@@ -109,7 +112,7 @@ def follow_user(data: FollowModel):
     conn = sqlite3.connect(DB_PATH)
     cur = conn.cursor()
 
-    # Kullanıcılar var mı?
+    # Kullanıcı var mı?
     cur.execute("SELECT id FROM users WHERE id=?", (data.my_id,))
     if cur.fetchone() is None:
         conn.close()
@@ -125,26 +128,28 @@ def follow_user(data: FollowModel):
         SELECT id FROM follows
         WHERE follower_id=? AND following_id=?
     """, (data.my_id, data.target_id))
+    
     if cur.fetchone():
         conn.close()
         return {"message": "Zaten takip ediyorsun."}
 
-    now = datetime.utcnow().isoformat()
-
+    # TAKİP EKLE
     cur.execute("""
         INSERT INTO follows (follower_id, following_id)
         VALUES (?, ?)
     """, (data.my_id, data.target_id))
 
+    # FAALİYET EKLE ⭐ doğru now!
     cur.execute("""
         INSERT INTO activities (user_id, content_id, action, created_at)
         VALUES (?, ?, ?, ?)
-    """, (data.my_id, None, "follow", now))
+    """, (data.my_id, None, "follow", now_tr()))
 
     conn.commit()
     conn.close()
 
     return {"message": "Takip edildi."}
+
 
 
 @router.delete("/unfollow")

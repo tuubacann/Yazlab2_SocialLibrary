@@ -27,7 +27,7 @@ function MainLayout() {
   // Kullanıcı adı state
   const [username, setUsername] = useState("");
 
-  // Profil modal state
+  // (Şu an modal kullanmıyoruz ama kalsın, istersen sonra silebiliriz)
   const [profileOpen, setProfileOpen] = useState(false);
 
   // Kullanıcı adı yükle
@@ -101,10 +101,11 @@ function MainLayout() {
               );
             })}
 
-            {/* PROFIL BUTONU */}
+            {/* PROFİL BUTONU → /profile SAYFASINA GÖTÜRÜR */}
             <Button
               size="small"
-              onClick={() => setProfileOpen(true)}
+              component={RouterLink}
+              to="/profile"
               sx={{
                 textTransform: "none",
                 borderRadius: 999,
@@ -119,35 +120,34 @@ function MainLayout() {
       </AppBar>
 
       {/* Kullanıcı Adı Kutusu – LOGO ALTINDA */}
-{username && (
-  <Box
-    sx={{
-      mt: 2,
-      ml: 3,
-      width: "fit-content",
-      px: 3,
-      py: 1,
-      borderRadius: 2,
-      backgroundColor: "rgba(255,255,255,0.06)",
-      border: "1px solid rgba(255,255,255,0.15)",
-      color: "white",
-      fontWeight: 600,
-      fontSize: 15,
-      backdropFilter: "blur(8px)",
-      display: "inline-block",
-    }}
-  >
-    {username}
-  </Box>
-)}
+      {username && (
+        <Box
+          sx={{
+            mt: 2,
+            ml: 3,
+            width: "fit-content",
+            px: 3,
+            py: 1,
+            borderRadius: 2,
+            backgroundColor: "rgba(255,255,255,0.06)",
+            border: "1px solid rgba(255,255,255,0.15)",
+            color: "white",
+            fontWeight: 600,
+            fontSize: 15,
+            backdropFilter: "blur(8px)",
+            display: "inline-block",
+          }}
+        >
+          {username}
+        </Box>
+      )}
 
-
-      {/* ANA SAYFA BURADA YÜKLENECEK */}
+      {/* SAYFA İÇERİKLERİ */}
       <Container maxWidth="lg" sx={{ py: 4 }}>
         <Outlet />
       </Container>
 
-      {/* PROFIL MODALI */}
+      {/* Eski modal (şu an kullanılmıyor, istersen kaldırabiliriz) */}
       <ProfileModal open={profileOpen} onClose={() => setProfileOpen(false)} />
     </Box>
   );
