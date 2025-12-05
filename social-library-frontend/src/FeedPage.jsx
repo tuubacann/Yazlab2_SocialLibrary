@@ -15,12 +15,16 @@ import client from "./api/client.js";
 import { getUserId } from "./utils/users.js";
 
 export default function FeedPage() {
+  const userId = Number(getUserId());
+
   const [tab, setTab] = useState("global");
   const [activities, setActivities] = useState([]);
   const [loading, setLoading] = useState(false);
 
-  const userId = getUserId();
+  // ⭐ Kullanıcıların takip durumlarını global tutan CACHE
+  const [followState, setFollowState] = useState({});
 
+  // ⭐ Feed verilerini yükle
   const loadFeed = async () => {
     setLoading(true);
 
@@ -34,18 +38,38 @@ export default function FeedPage() {
       }
 
       const res = await client.get(endpoint);
-      setActivities(res.data || []);
+      const list = res.data ?? [];
+
+      // Backend’den gelen folllow bilgilerini cache’e al
+      const cache = {};
+      list.forEach((a) => {
+        cache[a.actor_id] = a.is_following;
+      });
+
+      setFollowState(cache);
+      setActivities(list);
+
     } catch (err) {
-      console.error("FEED HATASI:", err);
-      alert("Aktivite yüklenemedi.");
-    } finally {
-      setLoading(false);
+      console.error("📌 FEED HATASI:", err);
     }
+
+    setLoading(false);
   };
 
+  // ⭐ TAB değişince feed'i yenile
   useEffect(() => {
     loadFeed();
   }, [tab]);
+
+
+  // 🔥 FeedCard'dan takip olayı geldiğinde bütün feed güncellenir
+  const handleFollowToggle = (actorId) => {
+    setFollowState((prev) => ({
+      ...prev,
+      [actorId]: !prev[actorId],
+    }));
+  };
+
 
   return (
     <Box sx={{ p: 2 }}>
@@ -53,6 +77,7 @@ export default function FeedPage() {
         Aktivite Akışı
       </Typography>
 
+      {/* TABS */}
       <Tabs
         value={tab}
         onChange={(_, v) => setTab(v)}
@@ -68,6 +93,7 @@ export default function FeedPage() {
         <Tab value="me" label="🙋‍♀️ Benim Aktivitelerim" />
       </Tabs>
 
+      {/* LOADING */}
       {loading ? (
         <Box sx={{ display: "flex", justifyContent: "center", mt: 5 }}>
           <CircularProgress />
@@ -81,8 +107,11 @@ export default function FeedPage() {
           {activities.map((act) => (
             <FeedCard
               key={act.activity_id}
-              activity={act}
-              onRefresh={loadFeed}
+              activity={{
+                ...act,
+                is_following: followState[act.actor_id], // 🔥 global follow state'i aktar
+              }}
+              onFollowToggle={handleFollowToggle} // 🔥 takip değişikliğini yukarı bildir
             />
           ))}
         </Stack>

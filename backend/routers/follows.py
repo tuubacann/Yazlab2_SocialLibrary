@@ -11,49 +11,61 @@ DB_PATH = os.path.join(BASE_DIR, "database", "app.db")
 
 router = APIRouter(prefix="/follows", tags=["Follows"])
 
+
 def get_conn():
     return sqlite3.connect(DB_PATH, check_same_thread=False)
+
 
 def now_tr():
     return datetime.now(timezone(timedelta(hours=3))).isoformat()
 
+
+# ---------------------------------------------------
+# MODEL
+# ---------------------------------------------------
 class FollowModel(BaseModel):
-    follower_id: int
-    following_id: int
+    follower_id: int   # Takip eden kişi
+    following_id: int  # Takip edilen kişi
 
 
 # ---------------------------------------------------
-# TAKİP ET / BIRAK (TOGGLE)
+# TAKİP ET / TAKİPTEN ÇIK (TOGGLE)
 # ---------------------------------------------------
 @router.post("/toggle")
 def toggle_follow(data: FollowModel):
     conn = get_conn()
     cur = conn.cursor()
 
-    if data.follower_id == data.following_id:
+    follower = data.follower_id     # Takip eden
+    following = data.following_id   # Takip edilen
+
+    # Kendini takip edemez
+    if follower == following:
         raise HTTPException(400, "Kendi kendini takip edemezsin.")
 
     # Zaten takip ediyor mu?
     cur.execute(
         "SELECT id FROM follows WHERE follower_id=? AND following_id=?",
-        (data.follower_id, data.following_id),
+        (follower, following),
     )
     row = cur.fetchone()
 
     if row:
-        # TAKİP ÇIK
+        # ======================
+        # 🚨 TAKİPTEN ÇIK
+        # ======================
         cur.execute(
             "DELETE FROM follows WHERE follower_id=? AND following_id=?",
-            (data.follower_id, data.following_id),
+            (follower, following),
         )
 
-        # feed'e aktivite ekle
+        # FEED ACTIVITY → DOĞRU
         cur.execute(
             """
-            INSERT INTO activities (user_id, content_id, action, created_at)
-            VALUES (?, NULL, ?, ?)
+            INSERT INTO activities (user_id, target_user_id, action, created_at, content_id)
+            VALUES (?, ?, ?, ?, NULL)
             """,
-            (data.follower_id, "unfollow", now_tr()),
+            (follower, following, "unfollow", now_tr()),
         )
 
         conn.commit()
@@ -61,18 +73,21 @@ def toggle_follow(data: FollowModel):
         return {"message": "Takipten çıkıldı."}
 
     else:
-        # TAKİP ET
+        # ======================
+        # ✅ TAKİP ET
+        # ======================
         cur.execute(
             "INSERT INTO follows (follower_id, following_id) VALUES (?, ?)",
-            (data.follower_id, data.following_id),
+            (follower, following),
         )
 
+        # FEED ACTIVITY → DOĞRU
         cur.execute(
             """
-            INSERT INTO activities (user_id, content_id, action, created_at)
-            VALUES (?, NULL, ?, ?)
+            INSERT INTO activities (user_id, target_user_id, action, created_at, content_id)
+            VALUES (?, ?, ?, ?, NULL)
             """,
-            (data.follower_id, "follow", now_tr()),
+            (follower, following, "follow", now_tr()),
         )
 
         conn.commit()
@@ -88,14 +103,20 @@ def following_list(user_id: int):
     conn = get_conn()
     cur = conn.cursor()
 
-    cur.execute(
-        "SELECT following_id FROM follows WHERE follower_id=?",
-        (user_id,),
-    )
+    cur.execute("""
+        SELECT users.id, users.username, users.avatar
+        FROM follows
+        JOIN users ON follows.following_id = users.id
+        WHERE follows.follower_id=?
+    """, (user_id,))
+
     rows = cur.fetchall()
     conn.close()
 
-    return [{"following_id": r[0]} for r in rows]
+    return [
+        {"id": r[0], "username": r[1], "avatar": r[2]}
+        for r in rows
+    ]
 
 
 # ---------------------------------------------------
@@ -106,11 +127,17 @@ def followers_list(user_id: int):
     conn = get_conn()
     cur = conn.cursor()
 
-    cur.execute(
-        "SELECT follower_id FROM follows WHERE following_id=?",
-        (user_id,),
-    )
+    cur.execute("""
+        SELECT users.id, users.username, users.avatar
+        FROM follows
+        JOIN users ON follows.follower_id = users.id
+        WHERE follows.following_id=?
+    """, (user_id,))
+
     rows = cur.fetchall()
     conn.close()
 
-    return [{"follower_id": r[0]} for r in rows]
+    return [
+        {"id": r[0], "username": r[1], "avatar": r[2]}
+        for r in rows
+    ]

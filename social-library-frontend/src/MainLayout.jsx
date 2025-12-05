@@ -18,8 +18,11 @@ const navItems = [
   { label: "Ana Sayfa", to: "/" },
   { label: "Ara", to: "/search" },
   { label: "Kütüphanem", to: "/library" },
+  { label: "Listeler", to: "/lists" },   
   { label: "Feed", to: "/feed" },
+  { label: "Profil", to: "/profile" },
 ];
+
 
 function MainLayout() {
   const location = useLocation();
@@ -100,21 +103,6 @@ function MainLayout() {
                 </Button>
               );
             })}
-
-            {/* PROFİL BUTONU → /profile SAYFASINA GÖTÜRÜR */}
-            <Button
-              size="small"
-              component={RouterLink}
-              to="/profile"
-              sx={{
-                textTransform: "none",
-                borderRadius: 999,
-                px: 2.5,
-                color: "rgba(226,232,240,0.8)",
-              }}
-            >
-              Profil
-            </Button>
           </Stack>
         </Toolbar>
       </AppBar>

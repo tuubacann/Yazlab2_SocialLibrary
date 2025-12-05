@@ -4,7 +4,6 @@ import sqlite3
 import os
 from datetime import datetime, timezone, timedelta
 
-
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DB_PATH = os.path.join(BASE_DIR, "database", "app.db")
 
@@ -29,19 +28,18 @@ def now_tr():
 def add_review(data: ReviewModel):
     conn = get_conn()
     cur = conn.cursor()
-    
 
     # Rating kontrolü
     if data.rating is not None and (data.rating < 1 or data.rating > 10):
         raise HTTPException(400, "Puan 1–10 arasında olmalıdır")
 
-    # YORUMU EKLE
+    # ⭐ DOĞRU: now_tr() kullanılacak
     cur.execute(
         """
         INSERT INTO reviews (user_id, content_id, comment, rating, created_at)
         VALUES (?, ?, ?, ?, ?)
         """,
-        (data.user_id, data.content_id, data.comment, data.rating, now),
+        (data.user_id, data.content_id, data.comment, data.rating, now_tr()),
     )
 
     # FEED İÇİN ACTIVITY EKLE
@@ -50,14 +48,13 @@ def add_review(data: ReviewModel):
         INSERT INTO activities (user_id, content_id, action, created_at)
         VALUES (?, ?, ?, ?)
         """,
-        (data.user_id, data.content_id, "review_add", now),
+        (data.user_id, data.content_id, "review_add", now_tr()),
     )
 
     conn.commit()
     conn.close()
 
     return {"message": "Yorum eklendi"}
-
 
 # ----------------------------------------------------
 # BİR İÇERİĞİN TÜM YORUMLARI

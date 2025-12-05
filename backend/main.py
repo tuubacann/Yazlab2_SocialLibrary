@@ -19,25 +19,26 @@ from backend.routers.search import router as search_router
 from backend.routers.activity_likes import router as activity_likes_router
 from backend.routers.activity_comments import router as activity_comments_router
 from backend.routers.activity_comment_likes import router as activity_comment_likes_router
+from backend.routers.follows import router as follows_router
+from fastapi.staticfiles import StaticFiles
 
-# 🔥 Content Loader (filmler + kitaplar otomatik yükler)
+# ✅ LISTS ROUTER — EKLENDİ
+from backend.routers.lists import router as lists_router
+
+# Content Loader
 from backend.services.content_loader import load_all
 
 
 app = FastAPI(title="Social Library API")
 
-# ------------------------------------------------------------
-# 🔥 DEMO DATA YÜKLEYEN ENDPOINT (MODERN KİTAPLAR + POPÜLER FİLMLER)
-# ------------------------------------------------------------
+# Demo data
 @app.get("/load_demo_data")
 def load_demo_data():
-    load_all()  # film + kitap yükleyici
+    load_all()
     return {"message": "Demo içerikler yüklendi!"}
 
 
-# ------------------------------------------------------------
 # CORS
-# ------------------------------------------------------------
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"],
@@ -61,19 +62,21 @@ app.include_router(search_router)
 app.include_router(activity_likes_router)
 app.include_router(activity_comments_router)
 app.include_router(activity_comment_likes_router)
+app.include_router(follows_router)
+app.mount("/uploads", StaticFiles(directory="uploads"), name="uploads")
+
+# ✅ LISTS ROUTER — EKLENDİ
+app.include_router(lists_router)
 
 
-# ------------------------------------------------------------
 # Startup
-# ------------------------------------------------------------
 @app.on_event("startup")
 def startup_event():
     create_tables()
     import backend.database.init_extra_tables
 
-# ------------------------------------------------------------
+
 # Root
-# ------------------------------------------------------------
 @app.get("/")
 def home():
     return {"message": "Social Library API is running!"}

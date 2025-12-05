@@ -12,9 +12,16 @@ import {
 import { Link as RouterLink } from "react-router-dom";
 import client from "./api/client";
 
+// ⭐ Liste modalı
+import AddToListModal from "./components/AddToListModal";
+
 function HomePage() {
   const [items, setItems] = useState([]);
   const [filter, setFilter] = useState("all");
+
+  // ⭐ Modal state
+  const [listModalOpen, setListModalOpen] = useState(false);
+  const [selectedContent, setSelectedContent] = useState(null);
 
   // TÜM İÇERİKLERİ ÇEK
   useEffect(() => {
@@ -149,7 +156,7 @@ function HomePage() {
                   },
                 }}
               >
-                {/* Kapak resmi */}
+                {/* Kapak */}
                 <Box
                   component="img"
                   src={item.cover_url || "/placeholder.png"}
@@ -161,7 +168,6 @@ function HomePage() {
                   }}
                 />
 
-                {/* Bilgiler */}
                 <CardContent sx={{ p: 1.5 }}>
                   <Typography
                     sx={{ fontWeight: 700, fontSize: 15, color: "white" }}
@@ -178,11 +184,32 @@ function HomePage() {
 
                   <Stack direction="row" spacing={1} sx={{ mt: 1 }}>
                     <Typography sx={{ fontSize: 13 }}>⭐ {item.rating || 0}</Typography>
-
                     <Typography sx={{ fontSize: 13 }}>❤️ {item.likes || 0}</Typography>
-
                     <Typography sx={{ fontSize: 13 }}>💬 {item.reviews || 0}</Typography>
                   </Stack>
+
+                  {/* ⭐ LİSTEYE EKLE BUTONU ⭐ */}
+                  <Button
+                    fullWidth
+                    sx={{
+                      mt: 1,
+                      textTransform: "none",
+                      color: "#cbd5e1",
+                      border: "1px solid rgba(255,255,255,0.2)",
+                    }}
+                    onClick={(e) => {
+                      e.preventDefault();
+                      e.stopPropagation();
+                      setSelectedContent({
+                        id: item.id,
+                        title: item.title,
+                        poster: item.cover_url,
+                      });
+                      setListModalOpen(true);
+                    }}
+                  >
+                    + Listeye Ekle
+                  </Button>
                 </CardContent>
               </Card>
             </Grid>
@@ -195,6 +222,13 @@ function HomePage() {
           )}
         </Grid>
       </Box>
+
+      {/* ⭐ MODAL ⭐ */}
+      <AddToListModal
+        open={listModalOpen}
+        onClose={() => setListModalOpen(false)}
+        content={selectedContent}
+      />
     </Box>
   );
 }

@@ -1,3 +1,4 @@
+// src/components/FeedCard.jsx
 import {
   Box,
   Typography,
@@ -14,7 +15,7 @@ import PersonAddAltIcon from "@mui/icons-material/PersonAddAlt";
 
 import { useNavigate } from "react-router-dom";
 import client from "../api/client.js";
-import { getUserId, getUsername } from "../utils/users.js";
+import { getUserId } from "../utils/users.js";
 import { useState } from "react";
 
 function timeAgo(dateString) {
@@ -28,46 +29,45 @@ function timeAgo(dateString) {
   return `${Math.floor(diff / 86400)} gün önce`;
 }
 
-export default function FeedCard({ activity, onRefresh }) {
+export default function FeedCard({ activity }) {
   const navigate = useNavigate();
-  const userId = getUserId();
+  const userId = Number(getUserId());
 
-  const actions = {
-    library_add: "kütüphanesine ekledi",
-    library_remove: "kütüphanesinden kaldırdı",
-    library_update: "kütüphane durumunu güncelledi",
-    like_add: "beğendi",
-    like_remove: "beğeniyi geri aldı",
-    review_add: "yorum yaptı",
-    follow: "takip etti",
-  };
+  const isFollowAction =
+    activity.action === "follow" || activity.action === "unfollow";
 
-  // Likes
+  // Local follow state (tıklayınca değişir)
+  const [isFollowing, setIsFollowing] = useState(activity.is_following);
+
+  // FOLLOW DURUMUNUN GERÇEK VE DOĞRU HALİ
+  const followStatus =
+    isFollowing !== undefined ? isFollowing : activity.is_following;
+
+  // --- Beğeni state ---
   const [liked, setLiked] = useState(!!activity.user_liked);
   const [likeCount, setLikeCount] = useState(activity.like_count ?? 0);
 
-  // Comments
+  // --- Yorum state ---
   const [showComments, setShowComments] = useState(false);
   const [commentText, setCommentText] = useState("");
-  const [replyText, setReplyText] = useState(""); // cevap yazma inputu
-  const [replyTo, setReplyTo] = useState(null); // hangi yoruma cevap yazıldığı
-
+  const [replyText, setReplyText] = useState("");
+  const [replyTo, setReplyTo] = useState(null);
   const [comments, setComments] = useState([]);
 
   const goToContent = () => {
     if (activity.content_id) navigate(`/content/${activity.content_id}`);
   };
 
-  // 🔥 Aktivite beğen
+  const goToProfile = () => {
+    if (activity.actor_id) navigate(`/profile/${activity.actor_id}`);
+  };
+
+  // 🔥 Aktivite beğeni toggle
   const handleActivityLike = async (e) => {
     e.stopPropagation();
-
     try {
       const res = await client.post("/activity-likes/toggle", null, {
-        params: {
-          user_id: userId,
-          activity_id: activity.activity_id,
-        },
+        params: { user_id: userId, activity_id: activity.activity_id },
       });
 
       if (res.data.liked) {
@@ -78,29 +78,44 @@ export default function FeedCard({ activity, onRefresh }) {
         setLikeCount((x) => Math.max(0, x - 1));
       }
     } catch (err) {
-      console.error("Aktivite beğeni hatası:", err);
+      console.error("Beğeni hatası:", err);
     }
   };
 
-  // 🔥 Takip et
+  // 🔥 Takip toggle
   const handleFollow = async (e) => {
     e.stopPropagation();
+
+    if (!activity.actor_id || userId === Number(activity.actor_id)) return;
+
     try {
       await client.post("/follows/toggle", {
         follower_id: userId,
-        following_id: activity.user_id,
+        following_id: Number(activity.actor_id),
       });
 
-      if (onRefresh) onRefresh();
+      // LOCAL STATE güncelle → UI ANINDA değişsin
+      setIsFollowing((prev) => !prev);
     } catch (err) {
       console.error("Takip hatası:", err);
+    }
+  };
+
+  // 🔥 Yorumları yükle
+  const loadComments = async () => {
+    try {
+      const res = await client.get(`/activity-comments/${activity.activity_id}`, {
+        params: { user_id: userId },
+      });
+      setComments(res.data);
+    } catch (err) {
+      console.error("Yorum hatası:", err);
     }
   };
 
   // 🔥 Ana yorum ekle
   const handleAddComment = async () => {
     if (!commentText.trim()) return;
-
     try {
       await client.post("/activity-comments/add", {
         activity_id: activity.activity_id,
@@ -108,7 +123,6 @@ export default function FeedCard({ activity, onRefresh }) {
         comment: commentText,
         reply_to: null,
       });
-
       setCommentText("");
       loadComments();
     } catch (err) {
@@ -132,52 +146,35 @@ export default function FeedCard({ activity, onRefresh }) {
       setReplyTo(null);
       loadComments();
     } catch (err) {
-      console.error("Cevap ekleme hatası:", err);
+      console.error("Cevap hatası:", err);
     }
   };
 
-  // 🔥 Yorumları al
-  const loadComments = async () => {
-    try {
-      const res = await client.get(`/activity-comments/${activity.activity_id}`, {
-        params: { user_id: userId }
-      });
-      setComments(res.data);
-    } catch (err) {
-      console.error("Yorumlar alınamadı:", err);
-    }
-  };
-
-  // 🔥 Yorum beğen
-  const toggleCommentLike = async (commentId) => {
+  // 🔥 Yorum beğeni
+  const toggleCommentLike = async (id) => {
     try {
       await client.post("/activity-comment-likes/toggle", null, {
-        params: {
-          user_id: userId,
-          comment_id: commentId,
-        },
+        params: { user_id: userId, comment_id: id },
       });
-
       loadComments();
     } catch (err) {
-      console.error("Yorum beğeni hatası:", err);
+      console.error("Yorum beğeni hata:", err);
     }
   };
 
   // 🔥 Yorum sil
-  const deleteComment = async (commentId) => {
+  const deleteComment = async (id) => {
     try {
-      await client.delete(`/activity-comments/delete/${commentId}`, {
+      await client.delete(`/activity-comments/delete/${id}`, {
         params: { user_id: userId },
       });
-
       loadComments();
     } catch (err) {
-      console.error("Yorum silme hatası:", err);
+      console.error("Silme hata:", err);
     }
   };
 
-  const actionText = actions[activity.action] || activity.action;
+  const firstLetter = activity.username?.charAt(0)?.toUpperCase();
 
   return (
     <Box
@@ -189,9 +186,25 @@ export default function FeedCard({ activity, onRefresh }) {
         border: "1px solid rgba(148,163,184,0.1)",
       }}
     >
-      {/* USER + TIME */}
-      <Stack direction="row" alignItems="center" spacing={2}>
-        <Avatar>{activity.username?.[0]?.toUpperCase()}</Avatar>
+      {/* USER BAR */}
+      <Stack
+        direction="row"
+        alignItems="center"
+        spacing={2}
+        onClick={goToProfile}
+        sx={{ cursor: "pointer" }}
+      >
+        <Avatar
+  src={
+    activity.profile_image
+      ? `http://localhost:8000/${activity.profile_image}`
+      : undefined
+  }
+>
+  {!activity.profile_image && (activity.username?.[0]?.toUpperCase() || "?" )}
+</Avatar>
+
+
 
         <Box sx={{ flexGrow: 1 }}>
           <Typography sx={{ color: "white", fontWeight: 600 }}>
@@ -203,7 +216,7 @@ export default function FeedCard({ activity, onRefresh }) {
         </Box>
       </Stack>
 
-      {/* ACTIVITY TEXT */}
+      {/* TEXT */}
       <Typography sx={{ mt: 2, color: "white" }}>
         <Chip
           label={activity.action}
@@ -211,38 +224,48 @@ export default function FeedCard({ activity, onRefresh }) {
             mr: 1,
             bgcolor: "rgba(255,255,255,0.1)",
             color: "white",
-            borderRadius: 1,
           }}
         />
-        "{activity.title}" içeriğini {actionText}
+
+        {isFollowAction ? (
+          followStatus ? (
+            <>kullanıcıyı takip ediyor</>
+          ) : (
+            <>kullanıcıyı takip etti</>
+          )
+        ) : (
+          <>“{activity.title}” içeriğini {activity.action}</>
+        )}
       </Typography>
 
-      {/* CONTENT PREVIEW */}
-      <Stack direction="row" spacing={2} sx={{ mt: 2 }}>
-        <Box
-          component="img"
-          src={activity.cover_url}
-          onClick={goToContent}
-          sx={{
-            width: 80,
-            height: 120,
-            borderRadius: 2,
-            objectFit: "cover",
-            cursor: "pointer",
-          }}
-        />
+      {/* CONTENT (Takip aktivitelerinde gizli) */}
+      {!isFollowAction && (
+        <Stack direction="row" spacing={2} sx={{ mt: 2 }}>
+          <Box
+            component="img"
+            src={activity.cover_url}
+            onClick={goToContent}
+            sx={{
+              width: 80,
+              height: 120,
+              borderRadius: 2,
+              objectFit: "cover",
+              cursor: "pointer",
+            }}
+          />
 
-        <Box onClick={goToContent} sx={{ cursor: "pointer" }}>
-          <Typography sx={{ fontWeight: 600, color: "white" }}>
-            {activity.title}
-          </Typography>
-          <Typography sx={{ fontSize: 14, color: "gray" }}>
-            {activity.type === "movie" ? "Film" : "Kitap"} • {activity.year}
-          </Typography>
-        </Box>
-      </Stack>
+          <Box onClick={goToContent} sx={{ cursor: "pointer" }}>
+            <Typography sx={{ fontWeight: 600, color: "white" }}>
+              {activity.title}
+            </Typography>
+            <Typography sx={{ fontSize: 14, color: "gray" }}>
+              {activity.type === "movie" ? "Film" : "Kitap"} • {activity.year}
+            </Typography>
+          </Box>
+        </Stack>
+      )}
 
-      {/* ACTION BUTTONS */}
+      {/* BUTTONS */}
       <Stack direction="row" spacing={3} sx={{ mt: 2 }}>
         <Button
           startIcon={liked ? <FavoriteIcon /> : <FavoriteBorderIcon />}
@@ -257,22 +280,25 @@ export default function FeedCard({ activity, onRefresh }) {
           sx={{ color: "white" }}
           onClick={() => {
             setShowComments(!showComments);
-            loadComments();
+            if (!showComments) loadComments();
           }}
         >
           💬 {comments.length} Yorum
         </Button>
 
-        <Button
-          startIcon={<PersonAddAltIcon />}
-          sx={{ color: "white" }}
-          onClick={handleFollow}
-        >
-          Takip Et
-        </Button>
+        {/* TAKİP BUTONU → HER ŞEYİ ÇÖZEN BLOK */}
+        {activity.actor_id && userId !== Number(activity.actor_id) && (
+          <Button
+            startIcon={<PersonAddAltIcon />}
+            sx={{ color: "white" }}
+            onClick={handleFollow}
+          >
+            {followStatus ? "Takipten Çık" : "Takip Et"}
+          </Button>
+        )}
       </Stack>
 
-      {/* COMMENTS SECTION */}
+      {/* COMMENTS */}
       {showComments && (
         <Box
           sx={{
@@ -286,7 +312,6 @@ export default function FeedCard({ activity, onRefresh }) {
             💬 Yorumlar
           </Typography>
 
-          {/* ANA YORUMLAR */}
           {comments
             .filter((c) => c.reply_to === null)
             .map((c) => (
@@ -299,9 +324,9 @@ export default function FeedCard({ activity, onRefresh }) {
                     {c.username}
                   </Typography>
 
-                  {c.user_id === userId && (
+                  {Number(c.user_id) === userId && (
                     <Button
-                      sx={{ color: "red", fontSize: "10px" }}
+                      sx={{ color: "red", fontSize: "11px" }}
                       onClick={() => deleteComment(c.id)}
                     >
                       Sil
@@ -313,21 +338,21 @@ export default function FeedCard({ activity, onRefresh }) {
                   {c.comment}
                 </Typography>
 
-                {/* YORUM BEĞEN */}
-                <Button
-                  sx={{ color: "white", fontSize: "12px", mt: 1 }}
-                  onClick={() => toggleCommentLike(c.id)}
-                >
-                  {c.user_liked ? "❤️" : "🤍"} {c.like_count}
-                </Button>
+                <Stack direction="row" spacing={2} sx={{ mt: 1 }}>
+                  <Button
+                    sx={{ color: "white", fontSize: "12px" }}
+                    onClick={() => toggleCommentLike(c.id)}
+                  >
+                    {c.user_liked ? "❤️" : "🤍"} {c.like_count}
+                  </Button>
 
-                {/* CEVAPLA */}
-                <Button
-                  sx={{ color: "#94a3b8", fontSize: "12px", ml: 1 }}
-                  onClick={() => setReplyTo(c.id)}
-                >
-                  ➤ Cevapla
-                </Button>
+                  <Button
+                    sx={{ color: "gray", fontSize: "12px" }}
+                    onClick={() => setReplyTo(c.id)}
+                  >
+                    ➤ Cevapla
+                  </Button>
+                </Stack>
 
                 {/* ALT YORUMLAR */}
                 {comments
@@ -347,9 +372,9 @@ export default function FeedCard({ activity, onRefresh }) {
                           {r.username}
                         </Typography>
 
-                        {r.user_id === userId && (
+                        {Number(r.user_id) === userId && (
                           <Button
-                            sx={{ color: "red", fontSize: "10px" }}
+                            sx={{ color: "red", fontSize: "11px" }}
                             onClick={() => deleteComment(r.id)}
                           >
                             Sil
@@ -361,13 +386,8 @@ export default function FeedCard({ activity, onRefresh }) {
                         {r.comment}
                       </Typography>
 
-                      {/* ALT YORUM BEĞENME */}
                       <Button
-                        sx={{
-                          color: "white",
-                          fontSize: "12px",
-                          mt: 1,
-                        }}
+                        sx={{ color: "white", fontSize: "12px", mt: 1 }}
                         onClick={() => toggleCommentLike(r.id)}
                       >
                         {r.user_liked ? "❤️" : "🤍"} {r.like_count}
@@ -375,7 +395,7 @@ export default function FeedCard({ activity, onRefresh }) {
                     </Box>
                   ))}
 
-                {/* CEVAP YAZMA ALANI */}
+                {/* CEVAP INPUTU */}
                 {replyTo === c.id && (
                   <Stack direction="row" spacing={1} sx={{ mt: 1 }}>
                     <input
@@ -384,7 +404,7 @@ export default function FeedCard({ activity, onRefresh }) {
                       placeholder="Yanıt yaz..."
                       style={{
                         flex: 1,
-                        padding: "6px",
+                        padding: "8px",
                         borderRadius: "6px",
                         background: "#111",
                         border: "1px solid #555",
@@ -402,11 +422,12 @@ export default function FeedCard({ activity, onRefresh }) {
               </Box>
             ))}
 
-          {/* ANA YORUM YAZMA */}
+          {/* Yorum ekleme */}
           <Stack direction="row" spacing={1} sx={{ mt: 2 }}>
             <input
               value={commentText}
               onChange={(e) => setCommentText(e.target.value)}
+              placeholder="Yorum yaz..."
               style={{
                 flex: 1,
                 padding: "8px",
@@ -415,8 +436,8 @@ export default function FeedCard({ activity, onRefresh }) {
                 border: "1px solid #555",
                 color: "white",
               }}
-              placeholder="Yorum yaz..."
             />
+
             <Button sx={{ color: "white" }} onClick={handleAddComment}>
               Gönder
             </Button>

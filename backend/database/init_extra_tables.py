@@ -1,6 +1,9 @@
 import sqlite3
 import os
 
+# ---------------------------------------------------
+# DB PATH
+# ---------------------------------------------------
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DB_PATH = os.path.join(BASE_DIR, "database", "app.db")
 
@@ -31,7 +34,7 @@ CREATE TABLE IF NOT EXISTS activity_comments (
     user_id INTEGER NOT NULL,
     comment TEXT NOT NULL,
     created_at TEXT NOT NULL,
-    reply_to INTEGER,   -- Reply sistemi için
+    reply_to INTEGER,
     FOREIGN KEY(activity_id) REFERENCES activities(id),
     FOREIGN KEY(user_id) REFERENCES users(id),
     FOREIGN KEY(reply_to) REFERENCES activity_comments(id)
@@ -52,10 +55,36 @@ CREATE TABLE IF NOT EXISTS activity_comment_likes (
 );
 """)
 
+# ---------------------------------------------------
+# 4) LISTS
+# ---------------------------------------------------
+cur.execute("""
+CREATE TABLE IF NOT EXISTS lists (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL,
+    name TEXT NOT NULL,
+    created_at TEXT NOT NULL
+);
+""")
+
+# ---------------------------------------------------
+# 5) LIST ITEMS
+# ---------------------------------------------------
+cur.execute("""
+CREATE TABLE IF NOT EXISTS list_items (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    list_id INTEGER NOT NULL,
+    movie_id TEXT NOT NULL,
+    title TEXT,
+    poster TEXT,
+    created_at TEXT NOT NULL
+);
+""")
+
 print("➡ reply_to sütunu kontrol ediliyor...")
 
 # ---------------------------------------------------
-# 🔥 reply_to sütunu YOKSA ekle (SQLite güvenli)
+# 🔥 reply_to sütunu kontrol ve ekleme
 # ---------------------------------------------------
 cur.execute("""
 SELECT name FROM pragma_table_info('activity_comments') WHERE name='reply_to';
@@ -66,8 +95,27 @@ if not has_reply_to:
     print("➡ reply_to sütunu eksik, ekleniyor...")
     cur.execute("ALTER TABLE activity_comments ADD COLUMN reply_to INTEGER;")
 else:
-    print("✔ reply_to sütunu zaten var, eklenmedi.")
+    print("✔ reply_to sütunu zaten var.")
 
+# ---------------------------------------------------
+# 🔥 profile_image sütunu kontrol ve ekleme
+# ---------------------------------------------------
+print("➡ profile_image sütunu kontrol ediliyor...")
+
+cur.execute("""
+SELECT name FROM pragma_table_info('users') WHERE name='profile_image';
+""")
+has_profile_image = cur.fetchone()
+
+if not has_profile_image:
+    print("➡ profile_image sütunu eksik, ekleniyor...")
+    cur.execute("ALTER TABLE users ADD COLUMN profile_image TEXT;")
+else:
+    print("✔ profile_image sütunu zaten mevcut.")
+
+# ---------------------------------------------------
+# FINISH
+# ---------------------------------------------------
 conn.commit()
 conn.close()
 

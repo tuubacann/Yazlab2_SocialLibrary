@@ -10,6 +10,8 @@ import ContentDetailPage from "./ContentDetailPage.jsx";
 import LoginPage from "./LoginPage.jsx";
 import AddReview from "./AddReview.jsx";
 import ProfilePage from "./ProfilePage.jsx";
+import ListsPage from "./ListsPage";
+import ListDetailPage from "./ListDetailPage";
 
 const theme = createTheme({
   palette: {
@@ -33,10 +35,10 @@ function App() {
 
       <BrowserRouter>
         <Routes>
-          {/* LOGIN SAYFASI */}
+          {/* LOGIN */}
           <Route path="/login" element={<LoginPage />} />
 
-          {/* TÜM SAYFALAR MAINLAYOUT İÇİNDE */}
+          {/* TÜM SAYFALAR MAINLAYOUT İÇİNE GİRER */}
           <Route element={<MainLayout />}>
             <Route path="/" element={<HomePage />} />
             <Route path="/search" element={<SearchPage />} />
@@ -44,7 +46,11 @@ function App() {
             <Route path="/feed" element={<FeedPage />} />
             <Route path="/content/:id" element={<ContentDetailPage />} />
             <Route path="/add-review/:id" element={<AddReview />} />
+            <Route path="/lists" element={<ListsPage />} />
+            <Route path="/lists/:id" element={<ListDetailPage />} />
+            {/* PROFİL ROUTELARI */}
             <Route path="/profile" element={<ProfilePage />} />
+            <Route path="/profile/:id" element={<ProfilePage />} />
           </Route>
         </Routes>
       </BrowserRouter>

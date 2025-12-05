@@ -1,20 +1,13 @@
+# backend/models.py
 import sqlite3
 import os
 
-# ============================================
-# DOĞRU DATABASE PATH
-# ============================================
-
-# backend/models.py → BASE_DIR = Yazlab2_SocialLibrary/backend
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
-
-# database klasörünü backend içine kur
 DB_DIR = os.path.join(BASE_DIR, "database")
 DB_PATH = os.path.join(DB_DIR, "app.db")
 
 
 def create_tables():
-    # Doğru database klasörünü oluştur
     os.makedirs(DB_DIR, exist_ok=True)
 
     conn = sqlite3.connect(DB_PATH)
@@ -38,6 +31,7 @@ def create_tables():
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             follower_id INTEGER NOT NULL,
             following_id INTEGER NOT NULL,
+            UNIQUE(follower_id, following_id),
             FOREIGN KEY(follower_id) REFERENCES users(id),
             FOREIGN KEY(following_id) REFERENCES users(id)
         );
@@ -95,16 +89,18 @@ def create_tables():
         );
     """)
 
-    # ACTIVITIES
+    # ⭐ ACTIVITIES — target_user_id eklendi
     cur.execute("""
         CREATE TABLE IF NOT EXISTS activities (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
-            user_id INTEGER NOT NULL,
-            content_id INTEGER,
+            user_id INTEGER NOT NULL,            -- işlemi yapan
+            content_id INTEGER,                  -- içerik aktivitesi için
+            target_user_id INTEGER,              -- takip aktiviteleri için
             action TEXT NOT NULL,
             created_at TEXT,
             FOREIGN KEY(user_id) REFERENCES users(id),
-            FOREIGN KEY(content_id) REFERENCES contents(id)
+            FOREIGN KEY(content_id) REFERENCES contents(id),
+            FOREIGN KEY(target_user_id) REFERENCES users(id)
         );
     """)
 
